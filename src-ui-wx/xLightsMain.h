@@ -147,6 +147,7 @@ class EffectIconPanel;
 class ValueCurvesPanel;
 class ColoursPanel;
 class JukeboxPanel;
+class MediaServerPanel;
 class FindDataPanel;
 class BlendingPanel;
 class ColorPanel;
@@ -2207,6 +2208,7 @@ private:
     ValueCurvesPanel* _valueCurvesPanel = nullptr;
     ColoursPanel* _coloursPanel = nullptr;
     JukeboxPanel* jukeboxPanel = nullptr;
+    MediaServerPanel* mediaServerPanel = nullptr;
     FindDataPanel* _findDataPanel = nullptr;
     BufferPanel* bufferPanel = nullptr;
     ViewsModelsPanel *displayElementsPanel = nullptr;
@@ -2371,6 +2373,7 @@ public:
     void OpenShowDirectoriesDialog();
     ColorPanel* GetColorPanel() const { return colorPanel; }
     JukeboxPanel* GetJukeboxPanel() const { return jukeboxPanel; }
+    MediaServerPanel* GetMediaServerPanel() const { return mediaServerPanel; }
     BufferPanel* GetBufferPanel() const { return bufferPanel; }
 
     std::string GetEffectTextFromWindows(std::string &palette) const;

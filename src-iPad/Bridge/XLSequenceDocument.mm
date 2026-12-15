@@ -732,7 +732,7 @@ NSString* const XLSequenceSettingsChangedNotification = @"XLSequenceSettingsChan
     if (savePath.length == 0) return NO;
     if (durationMS <= 0 || frameMS <= 0) return NO;
     std::string typeStr([type UTF8String]);
-    if (typeStr != "Media" && typeStr != "Animation" && typeStr != "Effect") {
+    if (typeStr != "Media" && typeStr != "Animation" && typeStr != "Effect" && typeStr != "Media Server") {
         return NO;
     }
 
@@ -1193,7 +1193,7 @@ static std::optional<HEADER_INFO_TYPES> headerTypeFromString(NSString* key) {
     auto* sf = _context->GetSequenceFile();
     if (!sf || type.length == 0) return NO;
     std::string t([type UTF8String]);
-    if (t != "Media" && t != "Animation" && t != "Effect") return NO;
+    if (t != "Media" && t != "Animation" && t != "Effect" && t != "Media Server") return NO;
     if (sf->GetSequenceType() == t) return NO;
     sf->SetSequenceType(t);  // auto-clears media + audio for Animation/Effect
     _context->GetSequenceElements().IncrementChangeCount(nullptr);

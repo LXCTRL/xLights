@@ -12,6 +12,7 @@
 
 #include "DataLayer.h"
 #include "JukeboxButtonData.h"
+#include "MediaServer.h"
 #include "pugixml.hpp"
 
 #include <array>
@@ -230,6 +231,10 @@ public:
     JukeboxButtonMap& GetJukeboxButtons() { return _jukeboxButtons; }
     const JukeboxButtonMap& GetJukeboxButtons() const { return _jukeboxButtons; }
 
+    bool IsMediaServer() const { return seq_type == "Media Server"; }
+    MediaServer::Config& GetMediaServer() { return _mediaServer; }
+    const MediaServer::Config& GetMediaServer() const { return _mediaServer; }
+
     int GetLastView() const { return mLastView; }
 
     // static methods
@@ -257,6 +262,7 @@ private:
     std::vector<AlternateAudioTrack> alt_tracks;
     std::function<void(AudioManager*)> _onAudioReleasing;
     JukeboxButtonMap _jukeboxButtons;
+    MediaServer::Config _mediaServer;
 
     void CreateNew();
     void DisposeAudio(AudioManager*& a);

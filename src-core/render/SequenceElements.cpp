@@ -1136,6 +1136,8 @@ bool SequenceElements::LoadSequencerFile(SequenceFile& xml_file, pugi::xml_docum
             mSongStructure.LoadFromXml(e);
         } else if (ename == "Jukebox") {
             LoadJukeboxButtons(e, xml_file.GetJukeboxButtons());
+        } else if (ename == "MediaServer") {
+            xml_file.GetMediaServer().Load(e);
         } else if (ename == "EffectSymbols") {
             _effectSymbolManager.LoadFromXml(e);
         } else if (ename == "ElementEffects") {

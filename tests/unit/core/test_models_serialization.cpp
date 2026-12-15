@@ -315,6 +315,25 @@ TEST_CASE("Common model attributes default when missing", "[models][serializatio
     CHECK(m->GetControllerName().empty());
 }
 
+TEST_CASE("Media Server DMX input patch round trips and is omitted when unpatched", "[models][serialization][mediaserver]") {
+    ShowFixture f;
+    Model* m = f.Add(ModelXml("M", "Single Line", "NumStrings=\"1\" NodesPerString=\"5\" DmxInUniverse=\"7\" DmxInAddress=\"33\""));
+    CHECK(m->GetDmxInputUniverse() == 7);
+    CHECK(m->GetDmxInputAddress() == 33);
+    pugi::xml_document doc;
+    REQUIRE(SerializeToDoc(m, doc));
+    CHECK(doc.first_child().attribute("DmxInUniverse").as_int() == 7);
+    CHECK(doc.first_child().attribute("DmxInAddress").as_int() == 33);
+
+    Model* plain = f.Add(ModelXml("P", "Single Line", "NumStrings=\"1\" NodesPerString=\"5\" DmxInAddress=\"900\""));
+    CHECK(plain->GetDmxInputUniverse() == 0);
+    CHECK(plain->GetDmxInputAddress() == 512);
+    pugi::xml_document doc2;
+    REQUIRE(SerializeToDoc(plain, doc2));
+    CHECK_FALSE(doc2.first_child().attribute("DmxInUniverse"));
+    CHECK_FALSE(doc2.first_child().attribute("DmxInAddress"));
+}
+
 TEST_CASE("Inactive and from-base flags are saved", "[models][serialization]") {
     ShowFixture f;
     Model* m = f.Add(ModelXml("M", "Single Line", "NumStrings=\"1\" NodesPerString=\"5\" Active=\"0\" FromBase=\"1\""));

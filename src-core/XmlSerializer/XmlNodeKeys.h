@@ -123,6 +123,8 @@ namespace XmlNodeKeys {
     constexpr auto versionNumberAttribute   = "versionNumber";
     constexpr auto ActiveAttribute          = "Active";
     constexpr auto DescriptionAttribute     = "Description";
+    constexpr auto DmxInUniverseAttribute   = "DmxInUniverse";
+    constexpr auto DmxInAddressAttribute    = "DmxInAddress";
     constexpr auto TagColourAttribute       = "TagColour";
     constexpr auto XLVersionAttribute       = "xLightsVersion";
     constexpr auto SettingsAttribute        = "settings";

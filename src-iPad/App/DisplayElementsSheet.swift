@@ -157,7 +157,7 @@ struct DisplayElementsSheet: View {
         .onAppear {
             model.attach(document: viewModel.document)
             model.refresh()
-            isEffectSequence = viewModel.document.sequenceType() == "Effect"
+            isEffectSequence = ["Effect", "Media Server"].contains(viewModel.document.sequenceType())
             // Seed to the currently-active view.
             let cur = Int(viewModel.document.currentViewIndex())
             selectedViewIdx = max(0, min(cur, max(model.views.count - 1, 0)))

@@ -42,13 +42,14 @@ struct NewSequenceWizardView: View {
     private enum Step: Int, Hashable { case type, content, save }
 
     private enum SequenceType: String, CaseIterable, Identifiable {
-        case musical, animation, effect
+        case musical, animation, effect, mediaServer
         var id: String { rawValue }
         var label: String {
             switch self {
             case .musical:   return "Musical"
             case .animation: return "Animation"
             case .effect:    return "Effect"
+            case .mediaServer: return "Media Server"
             }
         }
         var description: String {
@@ -59,6 +60,8 @@ struct NewSequenceWizardView: View {
                 return "A free-standing animation with a user-specified duration. No audio."
             case .effect:
                 return "A short effect template for preset authoring. No models or audio."
+            case .mediaServer:
+                return "A media server sequence. Behaves like an Effect sequence for now."
             }
         }
         var bridgeString: String {
@@ -66,6 +69,7 @@ struct NewSequenceWizardView: View {
             case .musical:   return "Media"
             case .animation: return "Animation"
             case .effect:    return "Effect"
+            case .mediaServer: return "Media Server"
             }
         }
     }
@@ -366,6 +370,7 @@ struct NewSequenceWizardView: View {
         case .musical:   return "New Sequence"
         case .animation: return "New Animation"
         case .effect:    return "New Effect"
+        case .mediaServer: return "New Media Server"
         }
     }
 
@@ -377,7 +382,7 @@ struct NewSequenceWizardView: View {
             // that happens during load. Seed with the user's value
             // only if we happen to have one; 30s is a safe default.
             durationMS = Int(durationSeconds * 1000)
-        case .animation, .effect:
+        case .animation, .effect, .mediaServer:
             durationMS = Int(durationSeconds * 1000)
         }
         Task { @MainActor in

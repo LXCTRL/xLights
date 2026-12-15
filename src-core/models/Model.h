@@ -124,6 +124,11 @@ public:
     int GetBlackTransparency() const { return blackTransparency; }
     std::string GetDescription() const { return description; }
     void SetDescription(std::string const& desc) { description = desc; }
+    // Media Server DMX input patch: universe 0 = not patched; address is the first of MediaServer::MODEL_CHANNELS.
+    int GetDmxInputUniverse() const { return _dmxInputUniverse; }
+    int GetDmxInputAddress() const { return _dmxInputAddress; }
+    void SetDmxInputUniverse(int u) { _dmxInputUniverse = u < 0 ? 0 : u; }
+    void SetDmxInputAddress(int a) { _dmxInputAddress = a < 1 ? 1 : (a > 512 ? 512 : a); }
     const std::string GetNodeNames() const { return _nodeNamesString; }
     const std::string GetStrandNames() const { return _strandNamesString; }
     void SetNodeNames(std::string const& nodes);
@@ -140,6 +145,8 @@ public:
     virtual bool ChangeStringCount(long count,  std::string& message) { return false; };
 
     std::string description;
+    int _dmxInputUniverse = 0;
+    int _dmxInputAddress = 1;
     int _controller = 0; // this is used to pass the selected controller name between property create and property change only
 
     int GetPixelSize() const { return pixelSize; }

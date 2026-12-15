@@ -713,6 +713,7 @@ xcopy /Y /S /I "$(SolutionDir)..\resources\meshobjects\*" "$(TargetDir)meshobjec
     <ClCompile Include="..\src-ui-wx\modelproperties\helpers\DmxAbilityPropertyHelpers.cpp" />
     <ClCompile Include="..\src-ui-wx\modelproperties\helpers\DmxComponentPropertyHelpers.cpp" />
     <ClCompile Include="..\src-ui-wx\media\JukeboxPanel.cpp" />
+    <ClCompile Include="..\src-ui-wx\media\MediaServerPanel.cpp" />
     <ClCompile Include="..\src-ui-wx\app-shell\KeyBindingEditDialog.cpp" />
     <ClCompile Include="..\src-ui-wx\sequencer\LayerSelectDialog.cpp" />
     <ClCompile Include="..\src-ui-wx\layout\LayoutUtils.cpp" />
@@ -1040,6 +1041,7 @@ xcopy /Y /S /I "$(SolutionDir)..\resources\meshobjects\*" "$(TargetDir)meshobjec
     <ClCompile Include="..\src-core\render\xLightsShowContext.cpp" />
     <ClCompile Include="..\src-core\render\ViewpointMgr.cpp" />
     <ClCompile Include="..\src-ui-wx\render\RenderUI.cpp" />
+    <ClCompile Include="..\src-core\render\MediaServer.cpp" />
     <ClCompile Include="..\src-core\render\ModelGifExporter.cpp" />
     <ClCompile Include="..\src-core\render\ModelVideoExporter.cpp" />
     <ClCompile Include="..\src-core\render\RenderBuffer.cpp" />
@@ -1488,6 +1490,7 @@ xcopy /Y /S /I "$(SolutionDir)..\resources\meshobjects\*" "$(TargetDir)meshobjec
     <ClInclude Include="..\src-ui-wx\layout\LayoutUtils.h" />
     <ClInclude Include="..\src-ui-wx\layout\LORPreview.h" />
     <ClInclude Include="..\src-ui-wx\media\JukeboxPanel.h" />
+    <ClInclude Include="..\src-ui-wx\media\MediaServerPanel.h" />
     <ClInclude Include="..\src-ui-wx\app-shell\KeyBindingEditDialog.h" />
     <ClInclude Include="..\src-ui-wx\sequencer\LayerSelectDialog.h" />
     <ClInclude Include="..\src-ui-wx\sequencer\LinkJukeboxButtonDialog.h" />
@@ -1816,6 +1819,7 @@ xcopy /Y /S /I "$(SolutionDir)..\resources\meshobjects\*" "$(TargetDir)meshobjec
     <ClInclude Include="..\src-ui-wx\setup\RemapDMXChannelsDialog.h" />
     <ClInclude Include="..\src-ui-wx\setup\DiscoveryAuthDialog.h" />
     <ClInclude Include="..\src-ui-wx\sequencer\RenameTextDialog.h" />
+    <ClInclude Include="..\src-core\render\MediaServer.h" />
     <ClInclude Include="..\src-core\render\ModelGifExporter.h" />
     <ClInclude Include="..\src-core\render\ModelVideoExporter.h" />
     <ClInclude Include="..\src-core\render\RenderBuffer.h" />

@@ -140,6 +140,7 @@ class SeqSettingsDialog: public wxDialog
 		FlickerFreeBitmapButton* BitmapButton_Wiz_Music;
 		FlickerFreeBitmapButton* BitmapButton_Wiz_Anim;
 		FlickerFreeBitmapButton* BitmapButton_Wiz_Effect;
+		wxButton* Button_Wiz_MediaServer;
 		FlickerFreeBitmapButton* BitmapButton_25ms;
 		FlickerFreeBitmapButton* BitmapButton_50ms;
 		FlickerFreeBitmapButton* BitmapButton_Custom;
@@ -247,6 +248,7 @@ class SeqSettingsDialog: public wxDialog
         static const long ID_BITMAPBUTTON_Wiz_Music;
         static const long ID_BITMAPBUTTON_Wiz_Anim;
         static const long ID_BITMAPBUTTON_Wiz_Effect;
+        static const long ID_BUTTON_Wiz_MediaServer;
         static const long ID_BITMAPBUTTON_25ms;
         static const long ID_BITMAPBUTTON_50ms;
         static const long ID_BITMAPBUTTON_Custom;
@@ -332,6 +334,7 @@ class SeqSettingsDialog: public wxDialog
 		void OnBitmapButton_Wiz_MusicClick(wxCommandEvent& event);
 		void OnBitmapButton_Wiz_AnimClick(wxCommandEvent& event);
 		void OnBitmapButton_Wiz_EffectClick(wxCommandEvent& event);
+		void OnButton_Wiz_MediaServerClick(wxCommandEvent& event);
 		void OnBitmapButton_25msClick(wxCommandEvent& event);
 		void OnBitmapButton_50msClick(wxCommandEvent& event);
 		void OnBitmapButton_CustomClick(wxCommandEvent& event);

@@ -157,6 +157,7 @@ private struct InfoTab: View {
                 Text("Musical").tag("Media")
                 Text("Animation").tag("Animation")
                 Text("Effect").tag("Effect")
+                Text("Media Server").tag("Media Server")
             }
             .pickerStyle(.segmented)
             .onChange(of: seqType) { _, new in

@@ -14,6 +14,7 @@
 #include <wx/propgrid/advprops.h>
 #include <wx/wx.h>
 
+#include "render/MediaServer.h"
 #include "app-shell/Collaboration.h"
 #include "ModelPropertyAdapter.h"
 #include "PropertyGridHelpers.h"
@@ -485,6 +486,12 @@ void ModelPropertyAdapter::AddProperties(wxPropertyGridInterface* grid, OutputMa
     }
 
     grid->Append(new wxStringProperty("Description", "Description", _model.GetDescription()));
+    p = grid->Append(new wxUIntProperty("DMX Input Universe", "DmxInUniverse", _model.GetDmxInputUniverse()));
+    p->SetHelpString("Media Server: sACN / Art-Net universe this model is controlled from (0 = not patched). Not the output start channel.");
+    p = grid->Append(new wxUIntProperty("DMX Input Address", "DmxInAddress", _model.GetDmxInputAddress()));
+    p->SetAttribute("Min", 1);
+    p->SetAttribute("Max", 512 - MediaServer::MODEL_CHANNELS + 1);
+    p->SetHelpString("Media Server: first of 8 input channels - Dimmer, Dimmer fine, Red, Green, Blue, Effect, Effect Fade, Strobe.");
     grid->Append(new wxEnumProperty("Preview", "ModelLayoutGroup", LAYOUT_GROUPS, wxArrayInt(), layout_group_number));
 
     p = grid->Append(new PopupDialogProperty(
@@ -1754,6 +1761,15 @@ int ModelPropertyAdapter::OnPropertyGridChange(wxPropertyGridInterface* grid, wx
             pp->SetLabel(FormatSubModelsLabel(_model));
             grid->RefreshProperty(pp);
         }
+        return 0;
+    } else if (event.GetPropertyName() == "DmxInUniverse" || event.GetPropertyName() == "DmxInAddress") {
+        if (event.GetPropertyName() == "DmxInUniverse") {
+            _model.SetDmxInputUniverse((int)event.GetValue().GetLong());
+        } else {
+            _model.SetDmxInputAddress((int)event.GetValue().GetLong());
+        }
+        _model.IncrementChangeCount();
+        _model.AddASAPWork(OutputModelManager::WORK_RGBEFFECTS_CHANGE, "Model::OnPropertyGridChange::DmxInput");
         return 0;
     } else if (event.GetPropertyName() == "Description") {
         _model.description = event.GetValue().GetString();

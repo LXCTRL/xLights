@@ -473,6 +473,8 @@
 		<Unit filename="../src-core/utils/LayoutLock.h" />
 		<Unit filename="../src-ui-wx/media/JukeboxPanel.cpp" />
 		<Unit filename="../src-ui-wx/media/JukeboxPanel.h" />
+		<Unit filename="../src-ui-wx/media/MediaServerPanel.cpp" />
+		<Unit filename="../src-ui-wx/media/MediaServerPanel.h" />
 		<Unit filename="../src-ui-wx/app-shell/KeyBindingEditDialog.cpp" />
 		<Unit filename="../src-ui-wx/app-shell/KeyBindingEditDialog.h" />
 		<Unit filename="../src-ui-wx/app-shell/KeyBindings.cpp" />
@@ -610,6 +612,8 @@
 		<Unit filename="../src-core/render/ViewpointMgr.cpp" />
 		<Unit filename="../src-core/render/ViewpointMgr.h" />
 		<Unit filename="../src-ui-wx/render/RenderUI.cpp" />
+		<Unit filename="../src-core/render/MediaServer.cpp" />
+		<Unit filename="../src-core/render/MediaServer.h" />
 		<Unit filename="../src-core/render/ModelGifExporter.cpp" />
 		<Unit filename="../src-core/render/ModelGifExporter.h" />
 		<Unit filename="../src-core/render/ModelVideoExporter.cpp" />

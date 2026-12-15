@@ -157,7 +157,7 @@ bool SequenceFile::SaveCopy() const
 void SequenceFile::SetSequenceType(const std::string& type)
 {
     seq_type = type;
-    if (type == "Animation" || type == "Effect") {
+    if (type == "Animation" || type == "Effect" || type == "Media Server") {
         SetMediaFile("", "", false);
     }
 }
@@ -1688,6 +1688,10 @@ bool SequenceFile::BuildDocument(pugi::xml_document& doc, SequenceElements& seq_
     // Jukebox
     if (!_jukeboxButtons.empty()) {
         SaveJukeboxButtons(root, _jukeboxButtons);
+    }
+
+    if (!_mediaServer.IsEmpty()) {
+        _mediaServer.Save(root);
     }
 
     return true;

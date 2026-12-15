@@ -133,6 +133,7 @@ const long SeqSettingsDialog::ID_GRID_TIMING = wxNewId();
 const long SeqSettingsDialog::ID_BITMAPBUTTON_Wiz_Music = wxNewId();
 const long SeqSettingsDialog::ID_BITMAPBUTTON_Wiz_Anim = wxNewId();
 const long SeqSettingsDialog::ID_BITMAPBUTTON_Wiz_Effect = wxNewId();
+const long SeqSettingsDialog::ID_BUTTON_Wiz_MediaServer = wxNewId();
 const long SeqSettingsDialog::ID_BITMAPBUTTON_25ms = wxNewId();
 const long SeqSettingsDialog::ID_BITMAPBUTTON_50ms = wxNewId();
 const long SeqSettingsDialog::ID_BITMAPBUTTON_Custom = wxNewId();
@@ -272,6 +273,7 @@ SeqSettingsDialog::SeqSettingsDialog(wxWindow* parent, SequenceFile* file_to_han
     Choice_Xml_Seq_Type->Append(_("Media"));
     Choice_Xml_Seq_Type->Append(_("Animation"));
     Choice_Xml_Seq_Type->Append(_("Effect"));
+    Choice_Xml_Seq_Type->Append(_("Media Server"));
     FlexGridSizer5->Add(Choice_Xml_Seq_Type, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
     FlexGridSizer4->Add(FlexGridSizer5, 1, wxALL|wxEXPAND, 5);
     FlexGridSizer10 = new wxFlexGridSizer(0, 5, 0, 0);
@@ -809,6 +811,10 @@ void SeqSettingsDialog::WizardPage1()
     BitmapButton_Wiz_Effect = new FlickerFreeBitmapButton(Panel_Wizard, ID_BITMAPBUTTON_Wiz_Effect, effect_seq, wxDefaultPosition, wxDefaultSize, wxNO_BORDER, wxDefaultValidator, _T("ID_BITMAPBUTTON_Wiz_Effect"));
     BitmapButton_Wiz_Effect->SetBitmapPressed(effect_seq_pressed);
     GridSizerWizButtons->Add(BitmapButton_Wiz_Effect, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
+    // shortcut: plain labelled button, no baked-in artwork like the other three yet; swap for a PNG when one is drawn
+    Button_Wiz_MediaServer = new wxButton(Panel_Wizard, ID_BUTTON_Wiz_MediaServer, _("Media Server"), wxDefaultPosition, FromDIP(wxSize(268, 90)), 0, wxDefaultValidator, _T("ID_BUTTON_Wiz_MediaServer"));
+    Button_Wiz_MediaServer->SetFont(Button_Wiz_MediaServer->GetFont().Scaled(1.6f).Bold());
+    GridSizerWizButtons->Add(Button_Wiz_MediaServer, 1, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
     GridBagSizerWizard->Add(GridSizerWizButtons, wxGBPosition(1, 0), wxDefaultSpan, wxALL|wxALIGN_CENTER_HORIZONTAL|wxALIGN_CENTER_VERTICAL, 5);
     GridBagSizerWizard->Add(0, 0, wxGBPosition(2, 0), wxDefaultSpan, wxEXPAND, 0);
     Panel_Wizard->SetSizer(GridBagSizerWizard);
@@ -816,6 +822,7 @@ void SeqSettingsDialog::WizardPage1()
     Connect(ID_BITMAPBUTTON_Wiz_Music,wxEVT_COMMAND_BUTTON_CLICKED,(wxObjectEventFunction)&SeqSettingsDialog::OnBitmapButton_Wiz_MusicClick);
     Connect(ID_BITMAPBUTTON_Wiz_Anim,wxEVT_COMMAND_BUTTON_CLICKED,(wxObjectEventFunction)&SeqSettingsDialog::OnBitmapButton_Wiz_AnimClick);
     Connect(ID_BITMAPBUTTON_Wiz_Effect,wxEVT_COMMAND_BUTTON_CLICKED,(wxObjectEventFunction)&SeqSettingsDialog::OnBitmapButton_Wiz_EffectClick);
+    Connect(ID_BUTTON_Wiz_MediaServer,wxEVT_COMMAND_BUTTON_CLICKED,(wxObjectEventFunction)&SeqSettingsDialog::OnButton_Wiz_MediaServerClick);
 }
 
 void SeqSettingsDialog::WizardPage2()
@@ -1049,7 +1056,7 @@ void SeqSettingsDialog::OnChoice_Xml_Seq_TypeSelect(wxCommandEvent& event)
     }
 
     wxString path = "";
-    if (type != "Animation" && type != "Effect")
+    if (type != "Animation" && type != "Effect" && type != "Media Server")
     {
         path = TextCtrl_Xml_Media_File->GetValue();
         if (FileExists(path))
@@ -1942,6 +1949,7 @@ void SeqSettingsDialog::OnBitmapButton_Wiz_MusicClick(wxCommandEvent& event)
     BitmapButton_Wiz_Music->Hide();
     BitmapButton_Wiz_Anim->Hide();
     BitmapButton_Wiz_Effect->Hide();
+    Button_Wiz_MediaServer->Hide();
     CheckBox_Overwrite_Tags->SetValue(true);
     MediaChooser();
     WizardPage2();
@@ -1967,6 +1975,21 @@ void SeqSettingsDialog::OnBitmapButton_Wiz_EffectClick(wxCommandEvent& event)
     Choice_Xml_Seq_Type->SetSelection(Choice_Xml_Seq_Type->FindString("Effect"));
     xLightsParent->ReleaseAudio(xml_file->GetMedia());
     xml_file->SetSequenceType("Effect");
+    const double defaultDur = GetDefaultSeqDurationSeconds();
+    TextCtrl_Xml_Seq_Duration->ChangeValue(wxString::Format("%.3f", defaultDur));
+    xml_file->SetSequenceDuration(defaultDur);
+    xLightsParent->SetSequenceEnd(xml_file->GetSequenceDurationMS());
+    ProcessSequenceType();
+    selected_view = "Empty";
+    WizardPage2();
+    ValidateWindow();
+}
+
+void SeqSettingsDialog::OnButton_Wiz_MediaServerClick(wxCommandEvent& event)
+{
+    Choice_Xml_Seq_Type->SetSelection(Choice_Xml_Seq_Type->FindString("Media Server"));
+    xLightsParent->ReleaseAudio(xml_file->GetMedia());
+    xml_file->SetSequenceType("Media Server");
     const double defaultDur = GetDefaultSeqDurationSeconds();
     TextCtrl_Xml_Seq_Duration->ChangeValue(wxString::Format("%.3f", defaultDur));
     xml_file->SetSequenceDuration(defaultDur);
@@ -2014,7 +2037,7 @@ void SeqSettingsDialog::OnBitmapButton_CustomClick(wxCommandEvent& event)
 
 void SeqSettingsDialog::AdvanceAfterTiming()
 {
-    if (xml_file->GetSequenceType() == "Effect") {
+    if (xml_file->GetSequenceType() == "Effect" || xml_file->GetSequenceType() == "Media Server") {
         if (UpdateSequenceTiming()) EndModal(wxID_OK);
     } else {
         WizardPage3();

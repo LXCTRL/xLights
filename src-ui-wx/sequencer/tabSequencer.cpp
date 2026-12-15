@@ -62,6 +62,7 @@
 #include "layout/HousePreviewPanel.h"
 #include "UtilFunctions.h"
 #include "media/JukeboxPanel.h"
+#include "media/MediaServerPanel.h"
 #include "diagnostics/FindDataPanel.h"
 #include "sequencer/EffectsPanel.h"
 #include "effects/EffectAssist.h"
@@ -185,6 +186,7 @@ void xLightsFrame::CreateSequencer()
 
     spdlog::debug("        Jukebox.");
     jukeboxPanel = new JukeboxPanel(PanelSequencer);
+    mediaServerPanel = new MediaServerPanel(PanelSequencer, this, m_mgr);
     
     spdlog::debug("        Find Data.");
     _findDataPanel = new FindDataPanel(PanelSequencer);
@@ -223,6 +225,7 @@ void xLightsFrame::CreateSequencer()
     m_mgr->AddPane(_valueCurvesPanel, wxAuiPaneInfo().Name(wxT("ValueCurveDropper")).Caption(wxT("Value Curves")).Top().Layer(0).Hide());
     m_mgr->AddPane(_coloursPanel, wxAuiPaneInfo().Name(wxT("ColourDropper")).Caption(wxT("Colours")).Top().Layer(0).Hide());
     m_mgr->AddPane(jukeboxPanel,wxAuiPaneInfo().Name(wxT("Jukebox")).Caption(wxT("Jukebox")).Top().Layer(0).Hide());
+    m_mgr->AddPane(mediaServerPanel, wxAuiPaneInfo().Name(wxT("MediaServer")).Caption(wxT("Media Server")).Center().CaptionVisible(false).CloseButton(false).Hide());
     m_mgr->AddPane(_findDataPanel, wxAuiPaneInfo().Name(wxT("FindData")).Caption(wxT("Find Data")).Top().Layer(0).Hide());
 
     spdlog::debug("CreateSequencer: Adding Effect Presets Panel.");

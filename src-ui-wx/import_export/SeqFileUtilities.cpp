@@ -36,6 +36,7 @@
 #include "sequencer/SelectPanel.h"
 #include "sequencer/SeqSettingsDialog.h"
 #include "media/SequenceVideoPanel.h"
+#include "media/MediaServerPanel.h"
 #include "import_export/SuperStarImportDialog.h"
 #include "UtilFunctions.h"
 #include "shared/utils/wxUtilities.h"
@@ -258,7 +259,7 @@ void xLightsFrame::NewSequence(const std::string& media, uint32_t durationMS, ui
     if (defView != "" && (defView == "All Models" || defView == "Empty" || displayElementsPanel->HasView(defView))) {
         view = defView;
     }
-    bool isEffect = CurrentSeqXmlFile->GetSequenceType() == "Effect";
+    bool isEffect = CurrentSeqXmlFile->GetSequenceType() == "Effect" || CurrentSeqXmlFile->GetSequenceType() == "Media Server";
     if (isEffect) {
         displayElementsPanel->SelectView("Master View");
     } else if (view == "All Models") {
@@ -271,6 +272,7 @@ void xLightsFrame::NewSequence(const std::string& media, uint32_t durationMS, ui
     mainSequencer->ViewLabel->Show(!isEffect);
     mainSequencer->Layout();
     displayElementsPanel->SetEffectSequenceMode(isEffect);
+    if (mediaServerPanel != nullptr) mediaServerPanel->SetActive(CurrentSeqXmlFile->IsMediaServer());
 
     SetAudioControls();
     Notebook1->SetSelection(Notebook1->GetPageIndex(PanelSequencer));
@@ -672,11 +674,12 @@ void xLightsFrame::OpenSequence(const wxString& passed_filename, ConvertLogDialo
             CheckMediaCompatibility(false);
         }
 
-        bool isEffect = CurrentSeqXmlFile->GetSequenceType() == "Effect";
+        bool isEffect = CurrentSeqXmlFile->GetSequenceType() == "Effect" || CurrentSeqXmlFile->GetSequenceType() == "Media Server";
         mainSequencer->ViewChoice->Show(!isEffect);
         mainSequencer->ViewLabel->Show(!isEffect);
         mainSequencer->Layout();
         displayElementsPanel->SetEffectSequenceMode(isEffect);
+        if (mediaServerPanel != nullptr) mediaServerPanel->SetActive(CurrentSeqXmlFile->IsMediaServer());
         if (isEffect) {
             displayElementsPanel->SelectView("Master View");
         }
@@ -1093,6 +1096,9 @@ bool xLightsFrame::CloseSequence()
     previewPlaying = false;
     playType = 0;
     selectedEffect = nullptr;
+    if (mediaServerPanel != nullptr && mediaServerPanel->IsActive()) {
+        mediaServerPanel->SetActive(false);
+    }
     if (CurrentSeqXmlFile) {
         delete CurrentSeqXmlFile;
         CurrentSeqXmlFile = nullptr;

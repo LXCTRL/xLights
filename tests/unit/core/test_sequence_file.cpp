@@ -254,6 +254,69 @@ TEST_CASE("SequenceFile Open without media for an Animation sequence", "[sequenc
     CHECK_FALSE(sf.HasAudioMedia());
 }
 
+TEST_CASE("SequenceFile Media Server type clears media like Effect", "[sequence][xsq]") {
+    for (const char* type : { "Effect", "Media Server" }) {
+        SequenceFile sf("dummy.xsq");
+        sf.SetMediaFile("", "/no/such/song.mp3", false);
+        REQUIRE_FALSE(sf.GetMediaFile().empty());
+        sf.SetSequenceType(type);
+        CHECK(sf.GetSequenceType() == type);
+        CHECK(sf.GetMediaFile().empty());
+    }
+}
+
+TEST_CASE("xsq round trip keeps the media server grid and DMX input", "[sequence][xsq][roundtrip][mediaserver]") {
+    TempDir td;
+    std::string path = td.File("ms.xsq");
+    {
+        Source s;
+        SequenceFile sf(path, 25);
+        sf.SetSequenceType("Media Server");
+        auto& ms = sf.GetMediaServer();
+        ms.rows = 2;
+        ms.cols = 3;
+        ms.inputEnabled = true;
+        auto& c = ms.cells[4];
+        c.label = "Strobe";
+        c.model = "Arch";
+        c.slot = 2;
+        c.trigUniverse = 7;
+        c.trigChannel = 12;
+        c.trigLow = 10;
+        c.trigHigh = 20;
+        c.params.push_back({ 7, 13, "E_SLIDER_Bars_Cycles", 0, 30 });
+        ms.libraries["Arch"].effects.push_back({ "Twinkle", 2 });
+        ms.libraries["Arch"].strobes.push_back({ "Fast", MediaServer::StrobeType::RandomPixels, 2, 9 });
+        REQUIRE(sf.Save(s.se));
+    }
+    Loaded in(path, td.path.string());
+    REQUIRE(in.ok);
+    CHECK(in.file->IsMediaServer());
+    const auto& ms = in.file->GetMediaServer();
+    CHECK(ms.rows == 2);
+    CHECK(ms.cols == 3);
+    CHECK(ms.inputEnabled);
+    REQUIRE(ms.cells.count(4) == 1);
+    const auto& c = ms.cells.at(4);
+    CHECK(c.label == "Strobe");
+    CHECK(c.model == "Arch");
+    CHECK(c.slot == 2);
+    CHECK(c.trigUniverse == 7);
+    CHECK(c.trigChannel == 12);
+    CHECK(c.trigLow == 10);
+    CHECK(c.trigHigh == 20);
+    REQUIRE(c.params.size() == 1);
+    CHECK(c.params[0].key == "E_SLIDER_Bars_Cycles");
+    CHECK(c.params[0].max == 30);
+    REQUIRE(ms.libraries.count("Arch") == 1);
+    REQUIRE(ms.libraries.at("Arch").effects.size() == 1);
+    CHECK(ms.libraries.at("Arch").effects[0].slot == 2);
+    REQUIRE(ms.libraries.at("Arch").strobes.size() == 1);
+    CHECK(ms.libraries.at("Arch").strobes[0].type == MediaServer::StrobeType::RandomPixels);
+    CHECK(ms.libraries.at("Arch").strobes[0].maxHz == 9);
+    CHECK(ms.Universes() == std::vector<int>{ 7 });
+}
+
 TEST_CASE("xsq round trip of model effects", "[sequence][xsq][roundtrip]") {
     TempDir td;
     std::string path = td.File("rt.xsq");

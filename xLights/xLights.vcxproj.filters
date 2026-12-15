@@ -108,6 +108,9 @@
     <ClCompile Include="..\src-core\render\xLightsShowContext.cpp">
       <Filter>render</Filter>
     </ClCompile>
+    <ClCompile Include="..\src-core\render\MediaServer.cpp">
+      <Filter>render</Filter>
+    </ClCompile>
     <ClCompile Include="..\src-core\render\ModelGifExporter.cpp">
       <Filter>render</Filter>
     </ClCompile>
@@ -200,6 +203,7 @@
     <ClCompile Include="..\src-ui-wx\import_export\VendorMusicDialog.cpp" />
     <ClCompile Include="..\src-ui-wx\import_export\VendorMusicHelpers.cpp" />
     <ClCompile Include="..\src-ui-wx\media\JukeboxPanel.cpp" />
+    <ClCompile Include="..\src-ui-wx\media\MediaServerPanel.cpp" />
     <ClCompile Include="..\src-ui-wx\sequencer\LinkJukeboxButtonDialog.cpp" />
     <ClCompile Include="..\src-core\render\DissolveTransitionPattern.cpp" />
     <ClCompile Include="..\src-core\effects\OpenGLShaders.cpp" />
@@ -2010,6 +2014,9 @@
     </ClInclude>
     <ClInclude Include="..\src-ui-wx\layout\PreviewPane.h" />
     <ClInclude Include="..\src-ui-wx\sequencer\RenameTextDialog.h" />
+    <ClInclude Include="..\src-core\render\MediaServer.h">
+      <Filter>render</Filter>
+    </ClInclude>
     <ClInclude Include="..\src-core\render\ModelGifExporter.h">
       <Filter>render</Filter>
     </ClInclude>
@@ -2095,6 +2102,7 @@
     <ClInclude Include="..\src-ui-wx\import_export\VendorMusicDialog.h" />
     <ClInclude Include="..\src-ui-wx\import_export\VendorMusicHelpers.h" />
     <ClInclude Include="..\src-ui-wx\media\JukeboxPanel.h" />
+    <ClInclude Include="..\src-ui-wx\media\MediaServerPanel.h" />
     <ClInclude Include="..\src-ui-wx\sequencer\LinkJukeboxButtonDialog.h" />
     <ClInclude Include="..\src-core\render\RenderUtils.h">
       <Filter>render</Filter>

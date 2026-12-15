@@ -1473,7 +1473,8 @@ void FileConverter::WriteFalconPiFile(ConvertParameters& params)
 
     bool isEffectSeq = params.xLightsFrm != nullptr &&
                        params.xLightsFrm->CurrentSeqXmlFile != nullptr &&
-                       params.xLightsFrm->CurrentSeqXmlFile->GetSequenceType() == "Effect";
+                       (params.xLightsFrm->CurrentSeqXmlFile->GetSequenceType() == "Effect" ||
+                        params.xLightsFrm->CurrentSeqXmlFile->GetSequenceType() == "Media Server");
 
     const wxUint8 fType = params.xLightsFrm ? params.xLightsFrm->_fseqVersion : 2;
     int vMajor = 2;

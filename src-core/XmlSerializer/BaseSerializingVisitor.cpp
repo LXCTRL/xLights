@@ -204,6 +204,10 @@ void BaseSerializingVisitor::AddCommonModelAttributes(const Model& model, AttrCo
     if (!model.GetDescription().empty()) {
         attrs.Add(XmlNodeKeys::DescriptionAttribute, model.GetDescription());
     }
+    if (model.GetDmxInputUniverse() > 0) {
+        attrs.Add(XmlNodeKeys::DmxInUniverseAttribute, std::to_string(model.GetDmxInputUniverse()));
+        attrs.Add(XmlNodeKeys::DmxInAddressAttribute, std::to_string(model.GetDmxInputAddress()));
+    }
     if (!model.GetTagColourAsString().empty() && model.GetTagColourAsString() != "#000000") {
         attrs.Add(XmlNodeKeys::TagColourAttribute, model.GetTagColourAsString());
     }

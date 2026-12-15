@@ -100,6 +100,7 @@
 #include "layout/HousePreviewPanel.h"
 #include "setup/IPEntryDialog.h"
 #include "media/JukeboxPanel.h"
+#include "media/MediaServerPanel.h"
 #include "app-shell/KeyBindingEditDialog.h"
 #include "layout/ControllerListPanel.h"
 #include "layout/LayoutGroup.h"
@@ -1504,6 +1505,13 @@ xLightsFrame::xLightsFrame(wxWindow* parent, int ab, wxWindowID id, bool renderO
     Connect(wxID_ANY, wxEVT_CLOSE_WINDOW, (wxObjectEventFunction)&xLightsFrame::OnClose);
     Connect(wxEVT_CHAR, (wxObjectEventFunction)&xLightsFrame::OnChar);
     //*)
+
+    wxMenuItem* dmxInputItem = Menu1->Append(wxID_ANY, _("DMX Input..."), _("Trigger Media Server cells and control lights from sACN / Art-Net input"));
+    Bind(wxEVT_MENU, [this](wxCommandEvent&) {
+        if (mediaServerPanel != nullptr) {
+            mediaServerPanel->ShowDmxInputDialog();
+        }
+    }, dmxInputItem->GetId());
 
     // Right-click anywhere on the Effects toolbar jumps to Preferences >
     // Toolbars. wxEVT_CONTEXT_MENU (unlike a raw right-click mouse event)
@@ -2997,6 +3005,11 @@ void xLightsFrame::OnOutputTimerTrigger(wxTimerEvent& event)
     long curtime = ts.GetMilliseconds().ToLong();
     bool needTimer = false;
     AddTraceMessage("OutputTimer");
+    // a Media Server sequence composes and sends its own output on every tab
+    bool mediaServer = mediaServerPanel != nullptr && mediaServerPanel->IsActive();
+    if (mediaServer) {
+        needTimer |= mediaServerPanel->Tick();
+    }
     if (Notebook1 != nullptr) {
         switch (Notebook1->GetSelection()) {
         case NEWSEQUENCER:
@@ -3007,7 +3020,7 @@ void xLightsFrame::OnOutputTimerTrigger(wxTimerEvent& event)
             }
             break;
         default:
-            if (_outputManager.IsOutputting()) {
+            if (!mediaServer && _outputManager.IsOutputting()) {
                 needTimer = true;
                 _outputManager.StartFrame(curtime);
                 _outputManager.EndFrame();
@@ -3922,7 +3935,7 @@ void xLightsFrame::ShowSequenceSettings()
     if (ret_code != wxID_OK)
         return; // user pressed cancel
 
-    if (CurrentSeqXmlFile->GetSequenceType() == "Animation" || CurrentSeqXmlFile->GetSequenceType() == "Effect") {
+    if (CurrentSeqXmlFile->GetSequenceType() == "Animation" || CurrentSeqXmlFile->GetSequenceType() == "Effect" || CurrentSeqXmlFile->GetSequenceType() == "Media Server") {
         mediaFilename = "";
         CurrentSeqXmlFile->ClearMediaFile();
         wxString error;
@@ -7028,7 +7041,7 @@ void xLightsFrame::OnMenuItem_CleanupFileLocationsSelected(wxCommandEvent& event
 
 void xLightsFrame::TimerOutput(int period)
 {
-    if (CheckBoxLightOutput->IsChecked()) {
+    if (CheckBoxLightOutput->IsChecked() && (mediaServerPanel == nullptr || !mediaServerPanel->IsActive())) {
         RefreshSFXOutputBlockIfModelsChanged();
         _outputManager.SetManyChannels(0, &_seqData[period][0], _seqData.NumChannels());
     }

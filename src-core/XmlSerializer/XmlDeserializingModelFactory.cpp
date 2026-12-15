@@ -401,6 +401,8 @@ void XmlDeserializingModelFactory::DeserializeCommonModelAttributes(Model* model
     model->SetTransparency(node.attribute(XmlNodeKeys::TransparencyAttribute).as_int(0));
     model->SetBlackTransparency(node.attribute(XmlNodeKeys::BTransparencyAttribute).as_int(0));
     model->SetDescription(node.attribute(XmlNodeKeys::DescriptionAttribute).as_string());
+    model->SetDmxInputUniverse(node.attribute(XmlNodeKeys::DmxInUniverseAttribute).as_int(0));
+    model->SetDmxInputAddress(node.attribute(XmlNodeKeys::DmxInAddressAttribute).as_int(1));
     model->SetModelTagColour(xlColor(node.attribute(XmlNodeKeys::TagColourAttribute).as_string("#000000")));
     model->SetNodeNames(node.attribute(XmlNodeKeys::NodeNamesAttribute).as_string());
     model->SetStrandNames(node.attribute(XmlNodeKeys::StrandNamesAttribute).as_string());
