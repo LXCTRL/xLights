@@ -13,14 +13,19 @@
 #include <wx/aui/aui.h>
 #include <wx/button.h>
 #include <wx/checkbox.h>
+#include <wx/choice.h>
+#include <wx/choicebk.h>
 #include <wx/choicdlg.h>
 #include <wx/dialog.h>
+#include <wx/dnd.h>
 #include <wx/grid.h>
 #include <wx/listbox.h>
 #include <wx/menu.h>
 #include <wx/msgdlg.h>
 #include <wx/notebook.h>
+#include <wx/simplebook.h>
 #include <wx/sizer.h>
+#include <wx/spinctrl.h>
 #include <wx/stattext.h>
 #include <wx/textdlg.h>
 
@@ -44,14 +49,16 @@
 #include "render/SequenceElements.h"
 #include "render/SequenceFile.h"
 #include "sequencer/EffectsGrid.h"
+#include "sequencer/EffectsPanel.h"
 #include "sequencer/MainSequencer.h"
+#include "utils/ip_utils.h"
 #include "xLightsMain.h"
 
 using namespace MediaServer;
 
 namespace {
 
-const int ID_MS_ASSIGN = wxNewId();
+const int ID_MS_ENTER = wxNewId();
 const int ID_MS_RENAME = wxNewId();
 const int ID_MS_CLEAR = wxNewId();
 const int ID_MS_DMX = wxNewId();
@@ -116,6 +123,52 @@ std::vector<SettingChoice> SettingChoicesFor(RenderableEffect* re) {
     return res;
 }
 
+wxString CellTitle(int idx, const Cell& c) {
+    wxString t = wxString::Format("%d", idx + 1);
+    if (!c.label.empty()) return t + " " + c.label;
+    if (c.members.empty()) return t;
+    t += " " + c.members[0].model;
+    if (c.members.size() > 1) t += wxString::Format(" +%d", (int)c.members.size() - 1);
+    return t;
+}
+
+// Union of the settings the given effects expose, first one wins on duplicate keys.
+std::vector<SettingChoice> SettingChoicesForAll(xLightsFrame* frame, const std::vector<Effect*>& effects) {
+    std::vector<SettingChoice> res;
+    std::set<std::string> seen;
+    for (Effect* e : effects) {
+        for (const auto& c : SettingChoicesFor(frame->GetEffectManager().GetEffect(e->GetEffectIndex()))) {
+            if (seen.insert(c.key).second) res.push_back(c);
+        }
+    }
+    return res;
+}
+
+bool EffectHasSetting(xLightsFrame* frame, Effect* e, const std::string& key) {
+    if (key.rfind("C_", 0) == 0) return true;
+    for (const auto& c : SettingChoicesFor(frame->GetEffectManager().GetEffect(e->GetEffectIndex()))) {
+        if (c.key == key) return true;
+    }
+    return false;
+}
+
+// Effects palette buttons drag an empty string; the dropped type is the Effects panel's
+// current page (set before the drag starts), as for a drop on the timeline.
+class CellDropTarget : public wxTextDropTarget {
+public:
+    explicit CellDropTarget(MediaServerPanel* panel) : _panel(panel) {}
+    wxDragResult OnDragOver(wxCoord, wxCoord, wxDragResult) override { return wxDragCopy; }
+    bool OnDrop(wxCoord x, wxCoord y) override {
+        // changing state inside the nested drag loop crashes AppKit (see DragEffectBitmapButton)
+        _panel->CallAfter([p = _panel, x, y]() { p->OnEffectDropped(x, y); });
+        return true;
+    }
+    bool OnDropText(wxCoord, wxCoord, const wxString&) override { return true; }
+
+private:
+    MediaServerPanel* _panel;
+};
+
 wxGrid* MakeGrid(wxWindow* parent, const std::vector<wxString>& cols, int rows) {
     auto* g = new wxGrid(parent, wxID_ANY);
     g->CreateGrid(rows, (int)cols.size());
@@ -130,11 +183,35 @@ wxGrid* MakeGrid(wxWindow* parent, const std::vector<wxString>& cols, int rows) 
 // control channels (M5/M7) are set on each model in the Layout tab.
 class DmxInputDialog : public wxDialog {
 public:
-    DmxInputDialog(wxWindow* parent, xLightsFrame* frame, Config& cfg, uint64_t packets, std::function<Effect*(int)> cellEffect) :
+    DmxInputDialog(wxWindow* parent, xLightsFrame* frame, Config& cfg, uint64_t packets, std::function<std::vector<Effect*>(int)> cellEffects) :
         wxDialog(parent, wxID_ANY, "DMX Input", wxDefaultPosition, wxDefaultSize, wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER),
-        _frame(frame), _cfg(cfg), _cellEffect(std::move(cellEffect)) {
+        _frame(frame), _cfg(cfg), _cellEffects(std::move(cellEffects)) {
         auto* top = new wxBoxSizer(wxVERTICAL);
-        _enable = new wxCheckBox(this, wxID_ANY, "Enable cell triggers and effect channels (sACN port 5568, Art-Net port 6454)");
+        auto* net = new wxBoxSizer(wxHORIZONTAL);
+        net->Add(new wxStaticText(this, wxID_ANY, "Network interface"), 0, wxALL | wxALIGN_CENTER_VERTICAL, 4);
+        _iface = new wxChoice(this, wxID_ANY);
+        _iface->Append("All interfaces");
+        _ifaceIps.push_back("");
+        for (const auto& ip : ip_utils::GetLocalIPs()) {
+            if (ip.find(':') != std::string::npos) continue; // receive is IPv4 only
+            _iface->Append(ip);
+            _ifaceIps.push_back(ip);
+        }
+        if (!cfg.inputInterface.empty() && std::find(_ifaceIps.begin(), _ifaceIps.end(), cfg.inputInterface) == _ifaceIps.end()) {
+            // keep a saved interface that is not up right now rather than silently dropping it
+            _iface->Append(cfg.inputInterface + " (not found)");
+            _ifaceIps.push_back(cfg.inputInterface);
+        }
+        _iface->SetSelection((int)(std::find(_ifaceIps.begin(), _ifaceIps.end(), cfg.inputInterface) - _ifaceIps.begin()));
+        net->Add(_iface, 0, wxALL, 4);
+        _sacn = new wxCheckBox(this, wxID_ANY, "Receive sACN (E1.31, port 5568)");
+        _sacn->SetValue(cfg.sacnIn);
+        _artnet = new wxCheckBox(this, wxID_ANY, "Receive Art-Net (port 6454)");
+        _artnet->SetValue(cfg.artnetIn);
+        net->Add(_sacn, 0, wxALL | wxALIGN_CENTER_VERTICAL, 4);
+        net->Add(_artnet, 0, wxALL | wxALIGN_CENTER_VERTICAL, 4);
+        top->Add(net, 0, wxLEFT | wxRIGHT | wxTOP, 4);
+        _enable = new wxCheckBox(this, wxID_ANY, "Enable cell triggers and effect channels (patched models always listen)");
         _enable->SetValue(cfg.inputEnabled);
         top->Add(_enable, 0, wxALL, 8);
         top->Add(new wxStaticText(this, wxID_ANY, wxString::Format(
@@ -153,7 +230,7 @@ public:
             Cell c;
             auto it = cfg.cells.find(i);
             if (it != cfg.cells.end()) c = it->second;
-            _trig->SetCellValue(i, 0, wxString::Format("%d %s", i + 1, c.label.empty() ? c.model : c.label));
+            _trig->SetCellValue(i, 0, CellTitle(i, c));
             _trig->SetReadOnly(i, 0);
             _trig->SetCellValue(i, 1, wxString::Format("%d", c.trigUniverse));
             _trig->SetCellValue(i, 2, wxString::Format("%d", c.trigChannel));
@@ -167,7 +244,8 @@ public:
 
         auto* paramPage = new wxPanel(nb);
         auto* ps = new wxBoxSizer(wxVERTICAL);
-        ps->Add(new wxStaticText(paramPage, wxID_ANY, "Each channel drives one setting of a cell's effect, scaled from 0-255 onto Min..Max."), 0, wxALL, 4);
+        ps->Add(new wxStaticText(paramPage, wxID_ANY, "Each channel drives one setting on every effect in the cell that has it, scaled from 0-255 onto Min..Max.\n"
+                                                          "These are also edited inside each cell (right-click a cell > Enter Cell)."), 0, wxALL, 4);
         _params = MakeGrid(paramPage, { "Cell", "Setting", "Universe", "Channel", "Min", "Max" }, 0);
         for (const auto& [idx, cell] : cfg.cells) {
             for (const auto& pm : cell.params) {
@@ -196,6 +274,9 @@ public:
         _trig->SaveEditControlValue();
         _params->SaveEditControlValue();
         _cfg.inputEnabled = _enable->GetValue();
+        _cfg.inputInterface = _ifaceIps[std::max(0, _iface->GetSelection())];
+        _cfg.sacnIn = _sacn->GetValue();
+        _cfg.artnetIn = _artnet->GetValue();
         for (int i = 0; i < _trig->GetNumberRows(); ++i) {
             int u = ToInt(_trig->GetCellValue(i, 1), 0, 0, 63999);
             if (_cfg.cells.find(i) == _cfg.cells.end() && u == 0) continue;
@@ -248,8 +329,8 @@ private:
         wxArrayString cellNames;
         std::vector<int> cellIdx;
         for (const auto& [idx, c] : _cfg.cells) {
-            if (_cellEffect(idx) == nullptr) continue;
-            cellNames.Add(wxString::Format("%d %s", idx + 1, c.label.empty() ? c.model : c.label));
+            if (_cellEffects(idx).empty()) continue;
+            cellNames.Add(CellTitle(idx, c));
             cellIdx.push_back(idx);
         }
         if (cellIdx.empty()) {
@@ -259,9 +340,7 @@ private:
         int ci = wxGetSingleChoiceIndex("Cell", "Add Effect Channel", cellNames, this);
         if (ci < 0) return;
         int idx = cellIdx[ci];
-        Effect* e = _cellEffect(idx);
-        RenderableEffect* re = e != nullptr ? _frame->GetEffectManager().GetEffect(e->GetEffectIndex()) : nullptr;
-        auto choices = SettingChoicesFor(re);
+        auto choices = SettingChoicesForAll(_frame, _cellEffects(idx));
         wxArrayString names;
         for (const auto& c : choices) {
             names.Add(wxString::Format("%s  (%g to %g)", c.label, c.min, c.max));
@@ -278,8 +357,12 @@ private:
 
     xLightsFrame* _frame;
     Config& _cfg;
-    std::function<Effect*(int)> _cellEffect;
+    std::function<std::vector<Effect*>(int)> _cellEffects;
     wxCheckBox* _enable;
+    wxChoice* _iface;
+    std::vector<std::string> _ifaceIps; // choice index -> IP, "" = all
+    wxCheckBox* _sacn;
+    wxCheckBox* _artnet;
     wxGrid* _trig;
     wxGrid* _params;
     std::vector<std::string> _paramKeys;
@@ -300,11 +383,15 @@ MediaServerPanel::MediaServerPanel(wxWindow* parent, xLightsFrame* frame, wxAuiM
     top->Add(bar, 0, wxEXPAND);
 
     _notebook = new wxNotebook(this, wxID_ANY);
-    _gridPage = new wxPanel(_notebook);
+    _gridBook = new wxSimplebook(_notebook);
+    _gridPage = new wxPanel(_gridBook);
     _grid = new wxGridSizer(DEFAULT_ROWS, DEFAULT_COLS, 4, 4);
     _gridPage->SetSizer(_grid);
-    _notebook->AddPage(_gridPage, "Grid");
+    _gridBook->AddPage(_gridPage, "");
+    _gridBook->AddPage(CreateCellEditor(_gridBook), "");
+    _notebook->AddPage(_gridBook, "Grid");
     _notebook->AddPage(CreateEffectsPage(_notebook), "Effects");
+    _notebook->AddPage(CreatePatchPage(_notebook), "Patch");
     top->Add(_notebook, 1, wxEXPAND | wxALL, 4);
     SetSizer(top);
 
@@ -312,6 +399,8 @@ MediaServerPanel::MediaServerPanel(wxWindow* parent, xLightsFrame* frame, wxAuiM
     dmx->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { ShowDmxInputDialog(); });
     _notebook->Bind(wxEVT_NOTEBOOK_PAGE_CHANGED, [this](wxBookCtrlEvent& e) {
         if (e.GetSelection() == 1) RefreshModels();
+        else if (e.GetSelection() == 2) RefreshPatch();
+        else if (_editCell >= 0) RefreshCellEditor();
         else UpdateCells();
         e.Skip();
     });
@@ -342,12 +431,28 @@ Effect* MediaServerPanel::EffectAt(const std::string& model, int slot) const {
     return el->GetEffectLayer(0)->GetEffectByTime(SlotMidMS(slot));
 }
 
-Effect* MediaServerPanel::CellEffect(int idx) const {
+std::vector<std::pair<std::string, Effect*>> MediaServerPanel::CellEffects(int idx) const {
+    std::vector<std::pair<std::string, Effect*>> res;
     auto* cfg = Config();
-    if (cfg == nullptr) return nullptr;
+    if (cfg == nullptr) return res;
     auto it = cfg->cells.find(idx);
-    if (it == cfg->cells.end()) return nullptr;
-    return EffectAt(it->second.model, it->second.slot);
+    if (it == cfg->cells.end()) return res;
+    for (const auto& m : it->second.members) {
+        if (Effect* e = EffectAt(m.model, m.slot); e != nullptr) res.emplace_back(m.model, e);
+    }
+    return res;
+}
+
+// Live while every member still plays its slot (another cell may have taken a model since).
+bool MediaServerPanel::CellLive(int idx) const {
+    auto* cfg = Config();
+    if (cfg == nullptr || CellEffects(idx).empty()) return false;
+    for (const auto& m : cfg->cells.at(idx).members) {
+        if (EffectAt(m.model, m.slot) == nullptr) continue;
+        auto it = _gridLive.find(m.model);
+        if (it == _gridLive.end() || it->second.slot != m.slot) return false;
+    }
+    return true;
 }
 
 std::vector<std::string> MediaServerPanel::ModelNames() const {
@@ -381,6 +486,7 @@ void MediaServerPanel::SetActive(bool active) {
     _gridLive.clear();
     _dmxLive.clear();
     _lastParamValues.clear();
+    LeaveCell();
     if (active) {
         EnsureDuration();
         BuildGrid();
@@ -486,26 +592,30 @@ void MediaServerPanel::UpdateCells() {
     for (int idx = 0; idx < (int)_buttons.size(); ++idx) {
         wxString text = wxString::Format("%d", idx + 1);
         bool live = false;
-        if (CellEffect(idx) != nullptr) {
+        if (!CellEffects(idx).empty()) {
             const Cell& c = cfg->cells.at(idx);
-            const LibraryEntry* entry = Library(c.model) != nullptr ? Library(c.model)->FindSlot(c.slot) : nullptr;
-            text += "\n" + wxString(!c.label.empty() ? c.label : (entry ? entry->name : std::string("?"))) + "\n" + wxString(c.model);
-            auto it = _gridLive.find(c.model);
-            live = it != _gridLive.end() && it->second.slot == c.slot;
+            const CellMember& first = c.members[0];
+            const LibraryEntry* entry = Library(first.model) != nullptr ? Library(first.model)->FindSlot(first.slot) : nullptr;
+            wxString models = first.model;
+            if (c.members.size() > 1) models += wxString::Format(" +%d", (int)c.members.size() - 1);
+            text += "\n" + wxString(!c.label.empty() ? c.label : (entry ? entry->name : std::string("?"))) + "\n" + models;
+            live = CellLive(idx);
         } else {
             text += "\n(empty)";
         }
         _buttons[idx]->SetLabel(text);
-        _buttons[idx]->SetToolTip("Click to play / stop. Right-click to assign, rename or clear.");
+        _buttons[idx]->SetToolTip("Click to play / stop. Right-click to enter (edit), rename or clear.");
         _buttons[idx]->SetBackgroundColour(live ? wxColour(40, 160, 60) : wxNullColour);
     }
 }
 
 void MediaServerPanel::TriggerCell(int idx) {
     auto* cfg = Config();
-    if (cfg == nullptr || CellEffect(idx) == nullptr) return;
-    const Cell& c = cfg->cells.at(idx);
-    _gridLive[c.model] = { c.slot, NowMS() };
+    if (cfg == nullptr || CellEffects(idx).empty()) return;
+    long now = NowMS(); // one start time keeps the members in step
+    for (const auto& m : cfg->cells.at(idx).members) {
+        if (EffectAt(m.model, m.slot) != nullptr) _gridLive[m.model] = { m.slot, now };
+    }
     UpdateCells();
 }
 
@@ -518,18 +628,21 @@ void MediaServerPanel::OnCellClick(wxCommandEvent& event) {
     auto* b = dynamic_cast<wxButton*>(event.GetEventObject());
     if (b == nullptr) return;
     int idx = (int)(intptr_t)b->GetClientData();
-    if (CellEffect(idx) == nullptr) {
-        AssignCell(idx);
+    if (CellEffects(idx).empty()) {
+        CallAfter([this, idx]() { EnterCell(idx); });
         return;
     }
     const Cell& c = Config()->cells.at(idx);
-    auto it = _gridLive.find(c.model);
-    if (it != _gridLive.end() && it->second.slot == c.slot) {
-        _gridLive.erase(it);
+    if (CellLive(idx)) {
+        for (const auto& m : c.members) {
+            auto it = _gridLive.find(m.model);
+            if (it != _gridLive.end() && it->second.slot == m.slot) _gridLive.erase(it);
+        }
         UpdateCells();
     } else {
         TriggerCell(idx);
-        SelectForEdit(c.model, c.slot);
+        auto effects = CellEffects(idx);
+        SelectForEdit(effects[0].first, effects[0].second->GetStartTimeMS() / SLOT_MS);
     }
 }
 
@@ -538,69 +651,16 @@ void MediaServerPanel::OnCellRightClick(wxContextMenuEvent& event) {
     if (b == nullptr) return;
     int idx = (int)(intptr_t)b->GetClientData();
     wxMenu menu;
-    menu.Append(ID_MS_ASSIGN, "Assign Effect...");
-    menu.Append(ID_MS_RENAME, "Rename...")->Enable(CellEffect(idx) != nullptr);
+    menu.Append(ID_MS_ENTER, "Enter Cell...");
+    menu.Append(ID_MS_RENAME, "Rename...")->Enable(Config() != nullptr && Config()->cells.count(idx) > 0);
     menu.Append(ID_MS_CLEAR, "Clear Cell")->Enable(Config() != nullptr && Config()->cells.count(idx) > 0);
     menu.AppendSeparator();
     menu.Append(ID_MS_DMX, "DMX Input...");
     int id = b->GetPopupMenuSelectionFromUser(menu);
-    if (id == ID_MS_ASSIGN) AssignCell(idx);
+    if (id == ID_MS_ENTER) CallAfter([this, idx]() { EnterCell(idx); });
     else if (id == ID_MS_RENAME) RenameCell(idx);
     else if (id == ID_MS_CLEAR) ClearCell(idx);
     else if (id == ID_MS_DMX) CallAfter([this]() { ShowDmxInputDialog(); }); // it rebuilds the grid, destroying this button
-}
-
-void MediaServerPanel::AssignCell(int idx) {
-    auto* cfg = Config();
-    if (cfg == nullptr) return;
-    auto names = ModelNames();
-    if (names.empty()) {
-        wxMessageBox("Add models on the Layout tab first.", "Media Server", wxOK, this);
-        return;
-    }
-    wxArrayString models;
-    for (const auto& n : names) models.Add(n);
-    wxSingleChoiceDialog modelDlg(this, "Model the effect plays on", wxString::Format("Cell %d", idx + 1), models);
-    if (cfg->cells.count(idx) && models.Index(cfg->cells[idx].model) != wxNOT_FOUND) {
-        modelDlg.SetSelection(models.Index(cfg->cells[idx].model));
-    }
-    if (modelDlg.ShowModal() != wxID_OK) return;
-    std::string model = modelDlg.GetStringSelection().ToStdString();
-
-    if (Library(model) == nullptr || Library(model)->effects.empty()) {
-        SeedLibrary(model);
-    }
-    ModelLibrary* lib = Library(model);
-    if (lib == nullptr) return;
-    wxArrayString entries;
-    for (const auto& e : lib->effects) {
-        Effect* ef = EffectAt(model, e.slot);
-        entries.Add(wxString::Format("%s (%s)", e.name, ef ? ef->GetEffectName() : std::string("?")));
-    }
-    entries.Add("New effect...");
-    int choice = wxGetSingleChoiceIndex("Effect from this model's library (Effects page)", wxString::Format("Cell %d", idx + 1), entries, this);
-    if (choice < 0) return;
-    int slot;
-    if (choice == (int)lib->effects.size()) {
-        wxArrayString types;
-        for (RenderableEffect* re : _frame->GetEffectManager()) {
-            if (re != nullptr) types.Add(re->Name());
-        }
-        wxSingleChoiceDialog effDlg(this, "Effect type", wxString::Format("Cell %d", idx + 1), types);
-        if (effDlg.ShowModal() != wxID_OK) return;
-        std::string type = effDlg.GetStringSelection().ToStdString();
-        slot = AddLibraryEffect(model, type, type, "", BasicPalette());
-        EnsureDuration();
-        if (slot < 0) return;
-    } else {
-        slot = lib->effects[choice].slot;
-    }
-    Cell& c = cfg->cells[idx];
-    c.model = model;
-    c.slot = slot;
-    _frame->GetSequenceElements().IncrementChangeCount(nullptr);
-    TriggerCell(idx);
-    SelectForEdit(model, slot);
 }
 
 void MediaServerPanel::RenameCell(int idx) {
@@ -611,6 +671,7 @@ void MediaServerPanel::RenameCell(int idx) {
     cfg->cells[idx].label = dlg.GetValue().ToStdString();
     _frame->GetSequenceElements().IncrementChangeCount(nullptr);
     UpdateCells();
+    if (_editCell == idx) RefreshCellEditor();
 }
 
 void MediaServerPanel::ClearCell(int idx) {
@@ -620,6 +681,339 @@ void MediaServerPanel::ClearCell(int idx) {
     cfg->cells.erase(idx);
     _frame->GetSequenceElements().IncrementChangeCount(nullptr);
     UpdateCells();
+}
+
+// ---------------------------------------------------------------- cell editor
+
+wxPanel* MediaServerPanel::CreateCellEditor(wxWindow* parent) {
+    auto* page = new wxPanel(parent);
+    auto* col = new wxBoxSizer(wxVERTICAL);
+
+    auto* bar = new wxBoxSizer(wxHORIZONTAL);
+    auto* back = new wxButton(page, wxID_ANY, "< Grid");
+    auto* play = new wxButton(page, wxID_ANY, "Play / Stop");
+    auto* rename = new wxButton(page, wxID_ANY, "Rename...");
+    _editTitle = new wxStaticText(page, wxID_ANY, "");
+    bar->Add(back, 0, wxALL, 2);
+    bar->Add(_editTitle, 1, wxALL | wxALIGN_CENTER_VERTICAL, 6);
+    bar->Add(play, 0, wxALL, 2);
+    bar->Add(rename, 0, wxALL, 2);
+    col->Add(bar, 0, wxEXPAND);
+
+    auto* row = new wxBoxSizer(wxHORIZONTAL);
+    auto* left = new wxBoxSizer(wxVERTICAL);
+    left->Add(new wxStaticText(page, wxID_ANY, "Models in this cell. Select one to edit its effect in Effect Settings / Colour;\n"
+                                               "drag an effect from the Effects palette onto a model (or the empty space) to use it."),
+              0, wxALL, 2);
+    _memberList = new wxListBox(page, wxID_ANY, wxDefaultPosition, FromDIP(wxSize(320, -1)));
+    _memberList->SetDropTarget(new CellDropTarget(this));
+    left->Add(_memberList, 1, wxEXPAND | wxALL, 2);
+    auto* mb = new wxBoxSizer(wxHORIZONTAL);
+    auto* addM = new wxButton(page, wxID_ANY, "Add Models...");
+    auto* chgM = new wxButton(page, wxID_ANY, "Change Effect...");
+    auto* delM = new wxButton(page, wxID_ANY, "Remove");
+    mb->Add(addM, 0, wxALL, 2);
+    mb->Add(chgM, 0, wxALL, 2);
+    mb->Add(delM, 0, wxALL, 2);
+    left->Add(mb);
+    row->Add(left, 1, wxEXPAND);
+
+    auto* right = new wxBoxSizer(wxVERTICAL);
+    right->Add(new wxStaticText(page, wxID_ANY, "DMX channels: each drives a setting (speed, size...) on every effect here that has it,\n"
+                                                "scaled from 0-255 onto Min..Max. Needs Enable in Tools > DMX Input."),
+               0, wxALL, 2);
+    _cellParams = MakeGrid(page, { "Setting", "Universe", "Channel", "Min", "Max" }, 0);
+    _cellParams->Bind(wxEVT_GRID_CELL_CHANGED, &MediaServerPanel::OnCellParamChanged, this);
+    right->Add(_cellParams, 1, wxEXPAND | wxALL, 2);
+    auto* pb = new wxBoxSizer(wxHORIZONTAL);
+    auto* addP = new wxButton(page, wxID_ANY, "Add Channels...");
+    auto* delP = new wxButton(page, wxID_ANY, "Remove");
+    pb->Add(addP, 0, wxALL, 2);
+    pb->Add(delP, 0, wxALL, 2);
+    right->Add(pb);
+    row->Add(right, 1, wxEXPAND);
+    col->Add(row, 1, wxEXPAND);
+    page->SetSizer(col);
+
+    back->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { LeaveCell(); });
+    play->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
+        if (_editCell < 0) return;
+        if (CellLive(_editCell)) {
+            for (const auto& m : Config()->cells[_editCell].members) {
+                auto it = _gridLive.find(m.model);
+                if (it != _gridLive.end() && it->second.slot == m.slot) _gridLive.erase(it);
+            }
+        } else {
+            TriggerCell(_editCell);
+        }
+    });
+    rename->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
+        if (_editCell >= 0) RenameCell(_editCell);
+    });
+    _memberList->Bind(wxEVT_LISTBOX, [this](wxCommandEvent&) {
+        int i = SelectedMember();
+        if (i < 0) return;
+        const CellMember& m = Config()->cells[_editCell].members[i];
+        if (EffectAt(m.model, m.slot) == nullptr) return;
+        _gridLive[m.model] = { m.slot, NowMS() };
+        SelectForEdit(m.model, m.slot);
+    });
+    addM->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { OnAddMembers(); });
+    chgM->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { OnChangeMemberEffect(); });
+    delM->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { OnRemoveMember(); });
+    addP->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { OnAddCellParams(); });
+    delP->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
+        auto* cfg = Config();
+        int r = _cellParams->GetGridCursorRow();
+        if (cfg == nullptr || _editCell < 0 || r < 0 || r >= (int)cfg->cells[_editCell].params.size()) return;
+        auto& params = cfg->cells[_editCell].params;
+        params.erase(params.begin() + r);
+        _frame->GetSequenceElements().IncrementChangeCount(nullptr);
+        RestartInput();
+        RefreshCellEditor();
+    });
+    return page;
+}
+
+void MediaServerPanel::EnterCell(int idx) {
+    auto* cfg = Config();
+    if (cfg == nullptr || idx < 0 || idx >= cfg->CellCount()) return;
+    _editCell = idx;
+    cfg->cells[idx]; // entering an empty cell creates it
+    _gridBook->SetSelection(1);
+    RefreshCellEditor();
+}
+
+void MediaServerPanel::LeaveCell() {
+    if (auto* cfg = Config(); cfg != nullptr && _editCell >= 0) {
+        // an entered-then-abandoned empty cell is not kept
+        auto it = cfg->cells.find(_editCell);
+        if (it != cfg->cells.end() && it->second.members.empty() && it->second.params.empty() && !it->second.HasTrigger() && it->second.label.empty()) {
+            cfg->cells.erase(it);
+        }
+    }
+    _editCell = -1;
+    if (_gridBook != nullptr) _gridBook->SetSelection(0);
+    UpdateCells();
+}
+
+void MediaServerPanel::RefreshCellEditor() {
+    auto* cfg = Config();
+    if (cfg == nullptr || _editCell < 0) return;
+    const Cell& c = cfg->cells[_editCell];
+    _editTitle->SetLabel("Cell " + CellTitle(_editCell, c) + (c.HasTrigger() ? wxString::Format("   (DMX trigger U%d ch%d %d-%d)", c.trigUniverse, c.trigChannel, c.trigLow, c.trigHigh) : wxString()));
+    int keep = _memberList->GetSelection();
+    _memberList->Clear();
+    for (const auto& m : c.members) {
+        Effect* e = EffectAt(m.model, m.slot);
+        const LibraryEntry* entry = Library(m.model) != nullptr ? Library(m.model)->FindSlot(m.slot) : nullptr;
+        _memberList->Append(wxString::Format("%s: %s (%s)", m.model, entry ? entry->name : std::string("?"), e ? e->GetEffectName() : std::string("missing")));
+    }
+    if (keep != wxNOT_FOUND && keep < (int)_memberList->GetCount()) _memberList->SetSelection(keep);
+
+    if (_cellParams->GetNumberRows() > 0) _cellParams->DeleteRows(0, _cellParams->GetNumberRows());
+    _cellParams->AppendRows((int)c.params.size());
+    for (int r = 0; r < (int)c.params.size(); ++r) {
+        const ParamMap& pm = c.params[r];
+        _cellParams->SetCellValue(r, 0, pm.key);
+        _cellParams->SetReadOnly(r, 0);
+        _cellParams->SetCellValue(r, 1, wxString::Format("%d", pm.universe));
+        _cellParams->SetCellValue(r, 2, wxString::Format("%d", pm.channel));
+        _cellParams->SetCellValue(r, 3, wxString::Format("%g", pm.min));
+        _cellParams->SetCellValue(r, 4, wxString::Format("%g", pm.max));
+    }
+    _cellParams->AutoSizeColumns();
+    _gridBook->GetPage(1)->Layout();
+}
+
+int MediaServerPanel::SelectedMember() const {
+    auto* cfg = Config();
+    int sel = _memberList->GetSelection();
+    if (cfg == nullptr || _editCell < 0 || sel == wxNOT_FOUND) return -1;
+    return sel < (int)cfg->cells[_editCell].members.size() ? sel : -1;
+}
+
+int MediaServerPanel::PickLibraryEffect(const std::string& model, const wxString& title) {
+    if (Library(model) == nullptr || Library(model)->effects.empty()) SeedLibrary(model);
+    ModelLibrary* lib = Library(model);
+    if (lib == nullptr) return -1;
+    wxArrayString entries;
+    for (const auto& e : lib->effects) {
+        Effect* ef = EffectAt(model, e.slot);
+        entries.Add(wxString::Format("%s (%s)", e.name, ef ? ef->GetEffectName() : std::string("?")));
+    }
+    entries.Add("New effect...");
+    int choice = wxGetSingleChoiceIndex("Effect from " + model + "'s library (Effects page)", title, entries, this);
+    if (choice < 0) return -1;
+    if (choice < (int)lib->effects.size()) return lib->effects[choice].slot;
+    wxArrayString types;
+    for (RenderableEffect* re : _frame->GetEffectManager()) {
+        if (re != nullptr) types.Add(re->Name());
+    }
+    wxSingleChoiceDialog effDlg(this, "Effect type", title, types);
+    if (effDlg.ShowModal() != wxID_OK) return -1;
+    std::string type = effDlg.GetStringSelection().ToStdString();
+    int slot = AddLibraryEffect(model, type, type, "", BasicPalette());
+    EnsureDuration();
+    return slot;
+}
+
+void MediaServerPanel::OnAddMembers() {
+    auto* cfg = Config();
+    if (cfg == nullptr || _editCell < 0) return;
+    Cell& c = cfg->cells[_editCell];
+    wxArrayString models;
+    for (const auto& n : ModelNames()) {
+        if (c.FindMember(n) == nullptr) models.Add(n);
+    }
+    if (models.IsEmpty()) {
+        wxMessageBox("Every model is already in this cell (or there are no models in the layout).", "Media Server", wxOK, this);
+        return;
+    }
+    wxMultiChoiceDialog dlg(this, "Models to add to this cell", wxString::Format("Cell %d", _editCell + 1), models);
+    if (dlg.ShowModal() != wxID_OK || dlg.GetSelections().IsEmpty()) return;
+
+    wxArrayString choices;
+    choices.Add("Each model's first library effect");
+    for (RenderableEffect* re : _frame->GetEffectManager()) {
+        if (re != nullptr) choices.Add("New: " + re->Name());
+    }
+    int choice = wxGetSingleChoiceIndex("Effect for the added models (change one later with Change Effect, or drag an effect on it)",
+                                        wxString::Format("Cell %d", _editCell + 1), choices, this);
+    if (choice < 0) return;
+    {
+        ScopedCommandBatch batch(_frame->GetSequenceElements().GetCommandExecutor(), "Add Models To Cell");
+        for (int i : dlg.GetSelections()) {
+            std::string model = models[i].ToStdString();
+            int slot;
+            if (choice == 0) {
+                if (Library(model) == nullptr || Library(model)->effects.empty()) SeedLibrary(model);
+                slot = Library(model) != nullptr && !Library(model)->effects.empty() ? Library(model)->effects[0].slot : -1;
+            } else {
+                std::string type = choices[choice].Mid(5).ToStdString();
+                slot = AddLibraryEffect(model, type, type, "", BasicPalette());
+            }
+            if (slot >= 0) cfg->cells[_editCell].SetMember(model, slot);
+        }
+    }
+    EnsureDuration();
+    _frame->GetSequenceElements().IncrementChangeCount(nullptr);
+    TriggerCell(_editCell);
+    RefreshCellEditor();
+}
+
+void MediaServerPanel::OnChangeMemberEffect() {
+    int i = SelectedMember();
+    if (i < 0) {
+        wxMessageBox("Select a model in the cell.", "Media Server", wxOK, this);
+        return;
+    }
+    std::string model = Config()->cells[_editCell].members[i].model;
+    int slot = PickLibraryEffect(model, wxString::Format("Cell %d: %s", _editCell + 1, model));
+    if (slot < 0) return;
+    Config()->cells[_editCell].SetMember(model, slot);
+    _frame->GetSequenceElements().IncrementChangeCount(nullptr);
+    TriggerCell(_editCell);
+    RefreshCellEditor();
+    SelectForEdit(model, slot);
+}
+
+void MediaServerPanel::OnRemoveMember() {
+    int i = SelectedMember();
+    if (i < 0) return;
+    auto& members = Config()->cells[_editCell].members;
+    // the effect stays in the model's library
+    if (auto it = _gridLive.find(members[i].model); it != _gridLive.end() && it->second.slot == members[i].slot) _gridLive.erase(it);
+    members.erase(members.begin() + i);
+    _frame->GetSequenceElements().IncrementChangeCount(nullptr);
+    RefreshCellEditor();
+}
+
+void MediaServerPanel::OnEffectDropped(int x, int y) {
+    auto* cfg = Config();
+    if (cfg == nullptr || _editCell < 0) return;
+    EffectsPanel* ep = _frame->GetEffectsPanel();
+    int page = ep->EffectChoicebook->GetSelection();
+    if (page == wxNOT_FOUND) return;
+    std::string type = ep->EffectChoicebook->GetPageText(page).ToStdString();
+    std::string palette;
+    std::string settings = _frame->GetEffectTextFromWindows(palette);
+
+    std::vector<std::string> targets;
+    int row = _memberList->HitTest(wxPoint(x, y));
+    if (row != wxNOT_FOUND && row < (int)cfg->cells[_editCell].members.size()) {
+        targets.push_back(cfg->cells[_editCell].members[row].model);
+    } else {
+        wxArrayString models;
+        for (const auto& n : ModelNames()) models.Add(n);
+        wxMultiChoiceDialog dlg(this, "Models that play this " + type + " effect in this cell", wxString::Format("Cell %d", _editCell + 1), models);
+        wxArrayInt pre;
+        for (const auto& m : cfg->cells[_editCell].members) {
+            if (int k = models.Index(m.model); k != wxNOT_FOUND) pre.Add(k);
+        }
+        dlg.SetSelections(pre);
+        if (dlg.ShowModal() != wxID_OK) return;
+        for (int k : dlg.GetSelections()) targets.push_back(models[k].ToStdString());
+    }
+    if (targets.empty()) return;
+    {
+        ScopedCommandBatch batch(_frame->GetSequenceElements().GetCommandExecutor(), "Drop Effect On Cell");
+        for (const auto& model : targets) {
+            int slot = AddLibraryEffect(model, type, type, settings, palette);
+            if (slot >= 0) Config()->cells[_editCell].SetMember(model, slot);
+        }
+    }
+    EnsureDuration();
+    _frame->GetSequenceElements().IncrementChangeCount(nullptr);
+    TriggerCell(_editCell);
+    RefreshCellEditor();
+    if (CellMember* m = Config()->cells[_editCell].FindMember(targets[0]); m != nullptr) SelectForEdit(m->model, m->slot);
+}
+
+void MediaServerPanel::OnAddCellParams() {
+    auto* cfg = Config();
+    if (cfg == nullptr || _editCell < 0) return;
+    std::vector<Effect*> effects;
+    for (const auto& me : CellEffects(_editCell)) effects.push_back(me.second);
+    if (effects.empty()) {
+        wxMessageBox("Add a model with an effect to this cell first.", "Media Server", wxOK, this);
+        return;
+    }
+    auto choices = SettingChoicesForAll(_frame, effects);
+    wxArrayString names;
+    for (const auto& ch : choices) names.Add(wxString::Format("%s  (%g to %g)", ch.label, ch.min, ch.max));
+    wxMultiChoiceDialog dlg(this, "Settings to control (patched to consecutive channels)", "Add DMX Channels", names);
+    if (dlg.ShowModal() != wxID_OK) return;
+    Cell& c = cfg->cells[_editCell];
+    int universe = c.params.empty() ? std::max(1, c.trigUniverse) : c.params.back().universe;
+    int channel = c.params.empty() ? (c.HasTrigger() ? c.trigChannel + 1 : 1) : c.params.back().channel + 1;
+    for (int k : dlg.GetSelections()) {
+        ParamMap pm;
+        pm.key = choices[k].key;
+        pm.min = choices[k].min;
+        pm.max = choices[k].max;
+        pm.universe = universe;
+        pm.channel = std::clamp(channel++, 1, 512);
+        c.params.push_back(pm);
+    }
+    _frame->GetSequenceElements().IncrementChangeCount(nullptr);
+    RestartInput();
+    RefreshCellEditor();
+}
+
+void MediaServerPanel::OnCellParamChanged(wxGridEvent& event) {
+    auto* cfg = Config();
+    int r = event.GetRow();
+    if (cfg == nullptr || _editCell < 0 || r < 0 || r >= (int)cfg->cells[_editCell].params.size()) return;
+    ParamMap& pm = cfg->cells[_editCell].params[r];
+    pm.universe = ToInt(_cellParams->GetCellValue(r, 1), pm.universe, 1, 63999);
+    pm.channel = ToInt(_cellParams->GetCellValue(r, 2), pm.channel, 1, 512);
+    pm.min = ToDouble(_cellParams->GetCellValue(r, 3), pm.min);
+    pm.max = ToDouble(_cellParams->GetCellValue(r, 4), pm.max);
+    _lastParamValues.clear();
+    _frame->GetSequenceElements().IncrementChangeCount(nullptr);
+    RestartInput();
+    CallAfter([this]() { RefreshCellEditor(); });
 }
 
 // ---------------------------------------------------------------- effects page
@@ -903,6 +1297,147 @@ void MediaServerPanel::OnCopyAllTo() {
     UpdateCells();
 }
 
+// ---------------------------------------------------------------- patch page
+
+wxPanel* MediaServerPanel::CreatePatchPage(wxNotebook* nb) {
+    auto* page = new wxPanel(nb);
+    auto* col = new wxBoxSizer(wxVERTICAL);
+
+    auto* bar = new wxBoxSizer(wxHORIZONTAL);
+    auto addSpin = [&](const wxString& label, int lo, int hi, int val) {
+        bar->Add(new wxStaticText(page, wxID_ANY, label), 0, wxALL | wxALIGN_CENTER_VERTICAL, 2);
+        auto* sp = new wxSpinCtrl(page, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, wxSP_ARROW_KEYS, lo, hi, val);
+        bar->Add(sp, 0, wxALL, 2);
+        return sp;
+    };
+    _patchUniverse = addSpin("Start Universe", 1, 63999, 1);
+    _patchAddress = addSpin("Start Address", 1, 512, 1);
+    _patchSpacing = addSpin("Channels per Model", MODEL_CHANNELS, 512, MODEL_CHANNELS);
+    auto* patch = new wxButton(page, wxID_ANY, "Patch Selected");
+    auto* unpatch = new wxButton(page, wxID_ANY, "Unpatch Selected");
+    auto* all = new wxButton(page, wxID_ANY, "Select All");
+    bar->Add(patch, 0, wxALL, 2);
+    bar->Add(unpatch, 0, wxALL, 2);
+    bar->Add(all, 0, wxALL, 2);
+    col->Add(bar, 0, wxEXPAND);
+
+    col->Add(new wxStaticText(page, wxID_ANY,
+                              "Select models (shift/ctrl-click), then Patch Selected to give each the next address in list order. "
+                              "Universe 0 = not patched. Channels from the address: 1-2 Dimmer (16 bit), 3 Red, 4 Green, 5 Blue, "
+                              "6 Effect, 7 Effect Fade, 8 Strobe."),
+             0, wxALL, 4);
+
+    _patchGrid = MakeGrid(page, { "Model", "Universe", "Address", "Channels", "Effects / Strobes", "Notes" }, 0);
+    _patchGrid->SetRowLabelSize(FromDIP(40));
+    _patchGrid->SetSelectionMode(wxGrid::wxGridSelectRows);
+    _patchGrid->Bind(wxEVT_GRID_CELL_CHANGED, &MediaServerPanel::OnPatchCellChanged, this);
+    col->Add(_patchGrid, 1, wxEXPAND | wxALL, 2);
+    page->SetSizer(col);
+
+    patch->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { OnPatchSelected(false); });
+    unpatch->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { OnPatchSelected(true); });
+    all->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { _patchGrid->SelectAll(); });
+    return page;
+}
+
+void MediaServerPanel::RefreshPatch() {
+    if (_patchGrid->GetNumberRows() > 0) _patchGrid->DeleteRows(0, _patchGrid->GetNumberRows());
+    _patchModels.clear();
+    if (Config() == nullptr) return;
+    std::vector<Model*> models;
+    for (const auto& name : ModelNames()) {
+        if (Model* m = _frame->GetModel(name); m != nullptr) {
+            _patchModels.push_back(name);
+            models.push_back(m);
+        }
+    }
+    int n = (int)models.size();
+    _patchGrid->AppendRows(n);
+    for (int r = 0; r < n; ++r) {
+        Model* m = models[r];
+        int u = m->GetDmxInputUniverse();
+        int a = m->GetDmxInputAddress();
+        _patchGrid->SetCellValue(r, 0, _patchModels[r]);
+        _patchGrid->SetCellValue(r, 1, wxString::Format("%d", u));
+        _patchGrid->SetCellValue(r, 2, wxString::Format("%d", a));
+        _patchGrid->SetCellValue(r, 3, u > 0 ? wxString::Format("%d-%d", a, a + MODEL_CHANNELS - 1) : wxString("-"));
+        const ModelLibrary* lib = Library(_patchModels[r]);
+        _patchGrid->SetCellValue(r, 4, lib ? wxString::Format("%d / %d", (int)lib->effects.size(), (int)lib->strobes.size()) : wxString("-"));
+        wxString notes;
+        if (m->IsDMXModel()) {
+            notes = "DMX model: input channels are ignored";
+        } else if (u > 0 && a + MODEL_CHANNELS - 1 > 512) {
+            notes = "Runs past channel 512";
+        }
+        for (int o = 0; u > 0 && o < n; ++o) {
+            if (o != r && models[o]->GetDmxInputUniverse() == u && std::abs(models[o]->GetDmxInputAddress() - a) < MODEL_CHANNELS) {
+                notes = "Overlaps " + _patchModels[o];
+                break;
+            }
+        }
+        _patchGrid->SetCellValue(r, 5, notes);
+        if (!notes.empty() && !m->IsDMXModel()) _patchGrid->SetCellTextColour(r, 5, *wxRED);
+        for (int c : { 0, 3, 4, 5 }) _patchGrid->SetReadOnly(r, c);
+    }
+    _patchGrid->AutoSizeColumns();
+}
+
+// Same change path as the Layout tab's DMX Input properties: the patch is saved with the layout.
+void MediaServerPanel::SetPatch(Model* m, int universe, int address) {
+    m->SetDmxInputUniverse(universe);
+    m->SetDmxInputAddress(address);
+    m->IncrementChangeCount();
+    m->AddASAPWork(OutputModelManager::WORK_RGBEFFECTS_CHANGE, "MediaServerPanel::SetPatch");
+}
+
+std::vector<int> MediaServerPanel::SelectedPatchRows() const {
+    std::set<int> rows;
+    for (int r : _patchGrid->GetSelectedRows()) rows.insert(r);
+    // a block dragged across cells, or just the cursor row
+    for (const auto& b : _patchGrid->GetSelectedBlocks()) {
+        for (int r = b.GetTopRow(); r <= b.GetBottomRow(); ++r) rows.insert(r);
+    }
+    if (rows.empty() && _patchGrid->GetGridCursorRow() >= 0) rows.insert(_patchGrid->GetGridCursorRow());
+    std::vector<int> res;
+    for (int r : rows) {
+        if (r < (int)_patchModels.size()) res.push_back(r);
+    }
+    return res;
+}
+
+void MediaServerPanel::OnPatchCellChanged(wxGridEvent& event) {
+    int r = event.GetRow();
+    if (r < 0 || r >= (int)_patchModels.size()) return;
+    Model* m = _frame->GetModel(_patchModels[r]);
+    if (m == nullptr) return;
+    SetPatch(m, ToInt(_patchGrid->GetCellValue(r, 1), m->GetDmxInputUniverse(), 0, 63999),
+             ToInt(_patchGrid->GetCellValue(r, 2), m->GetDmxInputAddress(), 1, 512));
+    CallAfter([this]() { RefreshPatch(); });
+}
+
+void MediaServerPanel::OnPatchSelected(bool unpatch) {
+    std::vector<int> rows = SelectedPatchRows();
+    if (rows.empty()) {
+        wxMessageBox("Select the models to patch.", "Patch", wxOK, this);
+        return;
+    }
+    auto addrs = SequentialPatch((int)rows.size(), _patchUniverse->GetValue(), _patchAddress->GetValue(), _patchSpacing->GetValue());
+    for (size_t i = 0; i < rows.size(); ++i) {
+        if (Model* m = _frame->GetModel(_patchModels[rows[i]]); m != nullptr) {
+            if (unpatch) SetPatch(m, 0, m->GetDmxInputAddress());
+            else SetPatch(m, addrs[i].first, addrs[i].second);
+        }
+    }
+    if (!unpatch && !addrs.empty()) {
+        // continue from where this run stopped, so the next selection follows on
+        auto next = SequentialPatch(2, addrs.back().first, addrs.back().second, _patchSpacing->GetValue())[1];
+        _patchUniverse->SetValue(next.first);
+        _patchAddress->SetValue(next.second);
+    }
+    RefreshPatch();
+    for (int r : rows) _patchGrid->SelectRow(r, true);
+}
+
 // ---------------------------------------------------------------- DMX
 
 void MediaServerPanel::ShowDmxInputDialog() {
@@ -911,13 +1446,18 @@ void MediaServerPanel::ShowDmxInputDialog() {
         wxMessageBox("Open or create a Media Server sequence first.", "DMX Input", wxOK, this);
         return;
     }
-    DmxInputDialog dlg(this, _frame, *cfg, _input->PacketCount(), [this](int idx) { return CellEffect(idx); });
+    DmxInputDialog dlg(this, _frame, *cfg, _input->PacketCount(), [this](int idx) {
+        std::vector<Effect*> res;
+        for (const auto& me : CellEffects(idx)) res.push_back(me.second);
+        return res;
+    });
     if (dlg.ShowModal() != wxID_OK) return;
     dlg.Store();
     _frame->GetSequenceElements().IncrementChangeCount(nullptr);
     _lastParamValues.clear();
     RestartInput();
     BuildGrid();
+    if (_editCell >= 0) RefreshCellEditor();
 }
 
 // Models patched in the layout always listen; cell triggers and effect channels need "Enable DMX input".
@@ -942,8 +1482,12 @@ void MediaServerPanel::RestartInput() {
             c.inRange = false;
         }
         _inputUniverses = universes;
-        if (_input->Start(_inputUniverses)) {
-            _status->SetLabel("DMX input on (sACN 5568 / Art-Net 6454)");
+        wxString where = cfg->inputInterface.empty() ? wxString("all interfaces") : wxString(cfg->inputInterface);
+        if (!cfg->sacnIn && !cfg->artnetIn) {
+            _status->SetLabel("DMX input off: neither sACN nor Art-Net is selected (Tools > DMX Input)");
+        } else if (_input->Start(_inputUniverses, cfg->inputInterface, cfg->sacnIn, cfg->artnetIn)) {
+            wxString protos = cfg->sacnIn && cfg->artnetIn ? "sACN 5568 / Art-Net 6454" : (cfg->sacnIn ? "sACN 5568" : "Art-Net 6454");
+            _status->SetLabel("DMX input on (" + protos + ", " + where + ")");
         } else {
             _status->SetLabel("DMX input could not open its network ports (see log)");
         }
@@ -982,26 +1526,30 @@ void MediaServerPanel::ApplyParams() {
     auto& exec = _frame->GetSequenceElements().GetCommandExecutor();
     for (const auto& [idx, c] : cfg->cells) {
         if (c.params.empty()) continue;
-        Effect* e = CellEffect(idx);
-        if (e == nullptr) continue;
-        bool changed = false;
+        auto effects = CellEffects(idx);
+        if (effects.empty()) continue;
+        std::set<std::string> changedModels;
         for (const auto& pm : c.params) {
             std::string v = pm.ValueFor(_input->Get(pm.universe, pm.channel));
             std::string& last = _lastParamValues[std::to_string(idx) + "|" + pm.key];
             if (last == v) continue;
             last = v;
-            if (pm.key.rfind("C_", 0) == 0) {
-                exec.EditEffect(e, [&](Effect& ef) {
-                    ef.GetPaletteMap()[pm.key] = v;
-                    ef.PaletteMapUpdated();
-                }, false);
-            } else {
-                exec.SetEffectSetting(e, pm.key, v, false);
+            for (const auto& [model, e] : effects) {
+                // a setting only some members' effects have (e.g. a Bars speed) skips the others
+                if (!EffectHasSetting(_frame, e, pm.key)) continue;
+                if (pm.key.rfind("C_", 0) == 0) {
+                    exec.EditEffect(e, [&](Effect& ef) {
+                        ef.GetPaletteMap()[pm.key] = v;
+                        ef.PaletteMapUpdated();
+                    }, false);
+                } else {
+                    exec.SetEffectSetting(e, pm.key, v, false);
+                }
+                changedModels.insert(model);
             }
-            changed = true;
         }
-        if (changed) {
-            _frame->RequestRenderForModel(c.model, SlotStartMS(c.slot), SlotEndMS(c.slot));
+        for (const auto& m : c.members) {
+            if (changedModels.count(m.model)) _frame->RequestRenderForModel(m.model, SlotStartMS(m.slot), SlotEndMS(m.slot));
         }
     }
 }

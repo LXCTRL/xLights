@@ -278,8 +278,8 @@ TEST_CASE("xsq round trip keeps the media server grid and DMX input", "[sequence
         ms.inputEnabled = true;
         auto& c = ms.cells[4];
         c.label = "Strobe";
-        c.model = "Arch";
-        c.slot = 2;
+        c.SetMember("Arch", 2);
+        c.SetMember("Tree", 0);
         c.trigUniverse = 7;
         c.trigChannel = 12;
         c.trigLow = 10;
@@ -299,8 +299,10 @@ TEST_CASE("xsq round trip keeps the media server grid and DMX input", "[sequence
     REQUIRE(ms.cells.count(4) == 1);
     const auto& c = ms.cells.at(4);
     CHECK(c.label == "Strobe");
-    CHECK(c.model == "Arch");
-    CHECK(c.slot == 2);
+    REQUIRE(c.members.size() == 2);
+    CHECK(c.members[0].model == "Arch");
+    CHECK(c.members[0].slot == 2);
+    CHECK(c.members[1].model == "Tree");
     CHECK(c.trigUniverse == 7);
     CHECK(c.trigChannel == 12);
     CHECK(c.trigLow == 10);

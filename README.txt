@@ -11,9 +11,11 @@ Issue Tracker is found here: www.github.com/xLightsSequencer/xLights/issues
 XLIGHTS/NUTCRACKER RELEASE NOTES
 ---------------------------------
 2026.23  December ??, 2026
-    -enh (LXCTRL)                "Media Server" sequence type: effect grid and per-model effect/strobe libraries in place of the timeline,
-                                 played live from sACN / Art-Net (Tools > DMX Input, and an 8-channel DMX input address on each model)
-    -enh (LXCTRL)                iPad - New Sequence can create a "Media Server" sequence (shown as a timeline; the grid and DMX input are desktop only)
+    -enh (LXCTRL)                "Media Server" sequence type: effect grid and per-model effect/strobe libraries in place of the timeline;
+                                 each cell can be entered to combine effects on several models (drag from the Effects palette)
+                                 and patch their settings to DMX channels,
+                                 played live from sACN / Art-Net (Tools > DMX Input: choose protocols and network interface; an 8-channel DMX input address on each model,
+                                 set per model or mass-patched on the Patch page)
     -enh (kylegrymonprez)        Right-click Bulk Edit on the State / Timing Track options of the State effect, and the
                                  Phoneme / Timing Track options of the Faces effect, switches all selected effects
                                  to that source

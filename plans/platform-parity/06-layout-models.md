@@ -213,7 +213,6 @@ read-only category header (`ModelPropertyAdapter.cpp:307`); the iPad likewise sh
 | 113 | Bulk-edit a property across a multi-selection | `AddBulkEditOptionsToMenu` `LayoutPanel.cpp:7507`, ~24 entries `:7508-7547` | ✅ | Editing any property row applies to the whole selection, `bulkEditTargets` `LayoutEditorView.swift:4032`; deny-list (name / start channel / description) `:4028-4030` |
 | 114 | Name | `LayoutPanel.cpp:4122-4129`, rename `:1507` | ✅ | `LayoutEditorView.swift:4768` |
 | 115 | Description | `ModelPropertyAdapter.cpp:409`, change `:1576` | ✅ | `LayoutEditorView.swift:4787`, editor `:5333` |
-| 257 | DMX Input Universe / Address (Media Server control patch) | `ModelPropertyAdapter.cpp:489`, change `:1765`; saved as `DmxInUniverse` / `DmxInAddress` by the shared serializer | ❌ | Not in the iPad inspector. The attributes load and save through the shared `XmlSerializer`, so an iPad save keeps them |
 | 116 | Controller (auto-layout / start-channel / none) | `ModelPropertyAdapter.cpp:319-337`, change `:1228` | ✅ | `LayoutEditorView.swift:4809`, picker `:5879` |
 | 117 | Start Channel (structured editor: absolute / controller / universe / `>` / `@`) | `StartChannelProperty` `ModelPropertyAdapter.cpp:265`, dialog `model/StartChannelDialog.cpp` | ✅ | `StartChannelEditorSheet` `LayoutEditorView.swift:8399`, row `:4838`, picker `:5913` |
 | 118 | "From This Preview Only" filter in the start-channel model list | `StartChannelDialog.h:41` + handler `.h:86` | ❌ | Grepped `thisPreviewOnly`, `"This Preview"` in `LayoutEditorView.swift` → 0 hits |

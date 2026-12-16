@@ -520,7 +520,8 @@ public:
         }
     }
 
-    bool JoinMulticast(const std::string& multicastAddr)
+    // localIp: interface to join on; empty = the system's choice.
+    bool JoinMulticast(const std::string& multicastAddr, const std::string& localIp = "")
     {
         if (_socket == INVALID_SOCKET_HANDLE) {
             return false;
@@ -530,7 +531,12 @@ public:
             _lastError = "Invalid multicast address: " + multicastAddr;
             return false;
         }
-        mreq.imr_interface.s_addr = htonl(INADDR_ANY);
+        if (localIp.empty()) {
+            mreq.imr_interface.s_addr = htonl(INADDR_ANY);
+        } else if (!parseIPv4(localIp, mreq.imr_interface)) {
+            _lastError = "Invalid local IPv4 address: " + localIp;
+            return false;
+        }
         if (setsockopt(_socket, IPPROTO_IP, IP_ADD_MEMBERSHIP,
                        reinterpret_cast<const char*>(&mreq), sizeof(mreq)) != 0) {
             _lastError = getLastSocketErrorString();

@@ -57,10 +57,17 @@ struct ParamMap {
     std::string ValueFor(uint8_t dmx) const;
 };
 
+// One model in a cell, playing one effect from that model's library.
+struct CellMember {
+    std::string model;
+    int slot = -1;
+};
+
+// A cell plays all its members together (at most one per model: a model plays one slot at a time).
+// Its params apply to every member whose effect has that setting.
 struct Cell {
     std::string label;
-    std::string model;
-    int slot = -1; // library slot on that model
+    std::vector<CellMember> members;
     int trigUniverse = 0; // 0 = no DMX trigger
     int trigChannel = 1;
     int trigLow = 1;
@@ -71,6 +78,9 @@ struct Cell {
     bool inRange = false;
 
     bool HasTrigger() const { return trigUniverse > 0; }
+    CellMember* FindMember(const std::string& model);
+    // Adds the model, or points its existing member at the new slot.
+    void SetMember(const std::string& model, int slot);
     // Edge-triggered: true once when the value enters [trigLow, trigHigh]; re-arms when it leaves.
     bool UpdateTrigger(uint8_t value);
 };
@@ -126,16 +136,24 @@ double StrobeGate(StrobeType type, double hz, long timeMS, uint32_t node);
 // lerp(static colour, effect colour, fade) x dimmer x gate.
 xlColor ComposeColor(const xlColor& effect, const ModelInput& in, double gate);
 
+// {universe, address} for `count` models patched one after another from universe/address,
+// `spacing` channels apart (at least MODEL_CHANNELS). A model that would cross channel 512
+// starts the next universe at address 1.
+std::vector<std::pair<int, int>> SequentialPatch(int count, int universe, int address, int spacing);
+
 struct Config {
     int rows = DEFAULT_ROWS;
     int cols = DEFAULT_COLS;
     bool inputEnabled = false;
+    std::string inputInterface; // local IPv4 to receive on; empty = all interfaces
+    bool sacnIn = true;
+    bool artnetIn = true;
     std::map<int, Cell> cells;
     std::map<std::string, ModelLibrary> libraries;
 
     int CellCount() const { return rows * cols; }
     int SlotsUsed() const; // highest library slot + 1
-    bool IsEmpty() const { return cells.empty() && libraries.empty() && !inputEnabled && rows == DEFAULT_ROWS && cols == DEFAULT_COLS; }
+    bool IsEmpty() const { return cells.empty() && libraries.empty() && !inputEnabled && inputInterface.empty() && sacnIn && artnetIn && rows == DEFAULT_ROWS && cols == DEFAULT_COLS; }
     void Clear() { *this = Config(); }
     void Load(const pugi::xml_node& node); // node is <MediaServer>
     void Save(pugi::xml_node& parent) const;
@@ -147,6 +165,9 @@ struct Config {
 // DMX slots (start code excluded) and sets count.
 bool ParseDmxPacket(const uint8_t* pkt, size_t len, int& universe, const uint8_t*& data, int& count);
 
+// Whether a packet from `from` is taken when listening on localIp (empty = any) with that netmask.
+bool AcceptSender(const std::string& from, const std::string& localIp, const std::string& netmask);
+
 // Receives sACN (multicast + unicast, port 5568) and Art-Net (port 6454) on a
 // background thread and keeps the latest 512 slots per universe.
 class DmxInputListener {
@@ -157,7 +178,9 @@ public:
     DmxInputListener& operator=(const DmxInputListener&) = delete;
 
     // Returns false if neither port could be bound.
-    bool Start(const std::vector<int>& sacnUniverses);
+    // localIp: interface to receive on (sACN multicast is joined there and packets from
+    // senders outside its subnet are dropped); empty = all interfaces.
+    bool Start(const std::vector<int>& sacnUniverses, const std::string& localIp = "", bool sacn = true, bool artnet = true);
     void Stop();
     bool IsRunning() const { return _running; }
 
@@ -174,6 +197,8 @@ private:
     std::atomic<bool> _running{ false };
     std::atomic<uint64_t> _packets{ 0 };
     std::thread _thread;
+    std::string _localIp;
+    std::string _netmask;
     struct Sockets;
     std::unique_ptr<Sockets> _sockets;
 };

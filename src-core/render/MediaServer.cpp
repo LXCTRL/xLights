@@ -19,6 +19,7 @@
 #include <spdlog/fmt/fmt.h>
 
 #include "../outputs/SocketAbstraction.h"
+#include "../utils/ip_utils.h"
 
 namespace MediaServer {
 
@@ -46,6 +47,18 @@ bool Cell::UpdateTrigger(uint8_t value) {
     bool fired = now && !inRange;
     inRange = now;
     return fired;
+}
+
+CellMember* Cell::FindMember(const std::string& model) {
+    for (auto& m : members) {
+        if (m.model == model) return &m;
+    }
+    return nullptr;
+}
+
+void Cell::SetMember(const std::string& model, int slot) {
+    if (CellMember* m = FindMember(model); m != nullptr) m->slot = slot;
+    else members.push_back({ model, slot });
 }
 
 const char* StrobeTypeName(StrobeType t) {
@@ -158,6 +171,22 @@ xlColor ComposeColor(const xlColor& effect, const ModelInput& in, double gate) {
     return xlColor(mix(in.r, effect.red), mix(in.g, effect.green), mix(in.b, effect.blue));
 }
 
+std::vector<std::pair<int, int>> SequentialPatch(int count, int universe, int address, int spacing) {
+    spacing = std::clamp(spacing, MODEL_CHANNELS, 512);
+    universe = std::max(1, universe);
+    address = std::clamp(address, 1, 512);
+    std::vector<std::pair<int, int>> res;
+    for (int i = 0; i < count; ++i) {
+        if (address + MODEL_CHANNELS - 1 > 512) {
+            ++universe;
+            address = 1;
+        }
+        res.emplace_back(universe, address);
+        address += spacing;
+    }
+    return res;
+}
+
 int Config::SlotsUsed() const {
     int used = 0;
     for (const auto& [m, lib] : libraries) {
@@ -171,13 +200,22 @@ void Config::Load(const pugi::xml_node& node) {
     rows = ClampInt(node.attribute("rows").as_int(DEFAULT_ROWS), 1, 16);
     cols = ClampInt(node.attribute("cols").as_int(DEFAULT_COLS), 1, 16);
     inputEnabled = node.attribute("inputEnabled").as_bool(false);
+    inputInterface = node.attribute("inputInterface").as_string("");
+    sacnIn = node.attribute("sacnIn").as_bool(true);
+    artnetIn = node.attribute("artnetIn").as_bool(true);
     for (auto c : node.children("Cell")) {
         int idx = c.attribute("index").as_int(-1);
         if (idx < 0 || idx >= CellCount()) continue;
         Cell& cell = cells[idx];
         cell.label = c.attribute("label").as_string("");
-        cell.model = c.attribute("model").as_string("");
-        cell.slot = ClampInt(c.attribute("slot").as_int(-1), -1, MAX_LIBRARY - 1);
+        auto addMember = [&cell](const pugi::xml_node& x) {
+            std::string model = x.attribute("model").as_string("");
+            int slot = x.attribute("slot").as_int(-1);
+            if (model.empty() || slot < 0 || slot >= MAX_LIBRARY || cell.FindMember(model) != nullptr) return;
+            cell.members.push_back({ model, slot });
+        };
+        addMember(c); // single-model cells written before cells had members
+        for (auto m : c.children("Member")) addMember(m);
         cell.trigUniverse = std::max(0, c.attribute("trigUniverse").as_int(0));
         cell.trigChannel = ClampInt(c.attribute("trigChannel").as_int(1), 1, 512);
         cell.trigLow = ClampInt(c.attribute("trigLow").as_int(1), 0, 255);
@@ -218,16 +256,22 @@ void Config::Save(pugi::xml_node& parent) const {
     n.append_attribute("rows") = rows;
     n.append_attribute("cols") = cols;
     n.append_attribute("inputEnabled") = inputEnabled;
+    if (!inputInterface.empty()) n.append_attribute("inputInterface") = inputInterface;
+    n.append_attribute("sacnIn") = sacnIn;
+    n.append_attribute("artnetIn") = artnetIn;
     for (const auto& [idx, cell] : cells) {
         auto c = n.append_child("Cell");
         c.append_attribute("index") = idx;
         c.append_attribute("label") = cell.label;
-        c.append_attribute("model") = cell.model;
-        c.append_attribute("slot") = cell.slot;
         c.append_attribute("trigUniverse") = cell.trigUniverse;
         c.append_attribute("trigChannel") = cell.trigChannel;
         c.append_attribute("trigLow") = cell.trigLow;
         c.append_attribute("trigHigh") = cell.trigHigh;
+        for (const auto& m : cell.members) {
+            auto x = c.append_child("Member");
+            x.append_attribute("model") = m.model;
+            x.append_attribute("slot") = m.slot;
+        }
         for (const auto& pm : cell.params) {
             auto p = c.append_child("Param");
             p.append_attribute("universe") = pm.universe;
@@ -303,24 +347,32 @@ DmxInputListener::~DmxInputListener() {
     Stop();
 }
 
-bool DmxInputListener::Start(const std::vector<int>& sacnUniverses) {
+bool AcceptSender(const std::string& from, const std::string& localIp, const std::string& netmask) {
+    return localIp.empty() || ip_utils::IsInSameSubnet(from, localIp, netmask.empty() ? "255.255.255.0" : netmask);
+}
+
+bool DmxInputListener::Start(const std::vector<int>& sacnUniverses, const std::string& localIp, bool sacn, bool artnet) {
     Stop();
+    _localIp = localIp;
+    _netmask = ip_utils::GetLocalIPv4Netmask(localIp);
     _sockets = std::make_unique<Sockets>();
-    _sockets->sacnOk = _sockets->sacn.Bind("", SACN_PORT, true);
+    // bound to any address even with an interface chosen: a socket bound to a unicast
+    // address does not receive multicast or broadcast on Linux/macOS
+    _sockets->sacnOk = sacn && _sockets->sacn.Bind("", SACN_PORT, true);
     if (_sockets->sacnOk) {
         for (int u : sacnUniverses) {
             if (u > 0 && u < 64000) {
                 std::string mc = fmt::format("239.255.{}.{}", (u >> 8) & 0xFF, u & 0xFF);
-                if (!_sockets->sacn.JoinMulticast(mc)) {
+                if (!_sockets->sacn.JoinMulticast(mc, localIp)) {
                     spdlog::warn("DMX input: could not join sACN multicast {}: {}", mc, _sockets->sacn.LastError());
                 }
             }
         }
-    } else {
+    } else if (sacn) {
         spdlog::warn("DMX input: could not bind sACN port {}: {}", SACN_PORT, _sockets->sacn.LastError());
     }
-    _sockets->artnetOk = _sockets->artnet.Bind("", ARTNET_PORT, true);
-    if (!_sockets->artnetOk) {
+    _sockets->artnetOk = artnet && _sockets->artnet.Bind("", ARTNET_PORT, true);
+    if (artnet && !_sockets->artnetOk) {
         spdlog::warn("DMX input: could not bind Art-Net port {}: {}", ARTNET_PORT, _sockets->artnet.LastError());
     }
     if (!_sockets->sacnOk && !_sockets->artnetOk) {
@@ -329,7 +381,7 @@ bool DmxInputListener::Start(const std::vector<int>& sacnUniverses) {
     }
     _running = true;
     _thread = std::thread([this]() { Run(); });
-    spdlog::info("DMX input listening (sACN {}, Art-Net {}).", _sockets->sacnOk, _sockets->artnetOk);
+    spdlog::info("DMX input listening (sACN {}, Art-Net {}, interface '{}').", _sockets->sacnOk, _sockets->artnetOk, localIp.empty() ? "all" : localIp);
     return true;
 }
 
@@ -350,7 +402,9 @@ void DmxInputListener::Run() {
             if (!ok || !s->WaitForData(any ? 0 : 10)) {
                 continue;
             }
-            int n = s->ReceiveFrom(buf.data(), buf.size());
+            std::string from;
+            int n = s->ReceiveFrom(buf.data(), buf.size(), &from);
+            if (n > 0 && !AcceptSender(from, _localIp, _netmask)) continue;
             int universe = 0;
             int count = 0;
             const uint8_t* data = nullptr;

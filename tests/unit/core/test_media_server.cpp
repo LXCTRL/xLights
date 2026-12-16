@@ -225,3 +225,79 @@ TEST_CASE("MediaServer config drops out-of-range cells, keyless params and dupli
     CHECK(c.libraries["B"].strobes[0].type == StrobeType::Pulse);
     CHECK(c.libraries["B"].strobes[0].maxHz == 4);
 }
+
+TEST_CASE("SequentialPatch increments by the spacing and wraps to the next universe", "[mediaserver]") {
+    auto p = SequentialPatch(3, 2, 1, 8);
+    REQUIRE(p == std::vector<std::pair<int, int>>{ { 2, 1 }, { 2, 9 }, { 2, 17 } });
+
+    // 505-512 still fits; the next model would cross 512
+    p = SequentialPatch(3, 1, 497, 8);
+    REQUIRE(p == std::vector<std::pair<int, int>>{ { 1, 497 }, { 1, 505 }, { 2, 1 } });
+
+    // spacing below the footprint is raised to it; bad start values are clamped
+    p = SequentialPatch(2, 0, 0, 3);
+    REQUIRE(p == std::vector<std::pair<int, int>>{ { 1, 1 }, { 1, 9 } });
+
+    p = SequentialPatch(2, 1, 1, 10);
+    REQUIRE(p[1] == std::pair<int, int>{ 1, 11 });
+    REQUIRE(SequentialPatch(0, 1, 1, 8).empty());
+}
+
+TEST_CASE("Cells load single-model and member forms and round-trip", "[mediaserver]") {
+    pugi::xml_document doc;
+    doc.load_string(R"(<MediaServer><Cell index="0" model="A" slot="2"/>
+        <Cell index="1" label="Both"><Member model="A" slot="1"/><Member model="B" slot="0"/><Member model="A" slot="3"/><Member model="" slot="1"/><Member model="C" slot="99"/></Cell></MediaServer>)");
+    Config c;
+    c.Load(doc.child("MediaServer"));
+    REQUIRE(c.cells[0].members.size() == 1);
+    CHECK(c.cells[0].members[0].model == "A");
+    CHECK(c.cells[0].members[0].slot == 2);
+    // duplicate model, empty model and out-of-range slot are dropped
+    REQUIRE(c.cells[1].members.size() == 2);
+    CHECK(c.cells[1].members[1].model == "B");
+
+    c.cells[1].SetMember("B", 4);
+    c.cells[1].SetMember("D", 0);
+    pugi::xml_document out;
+    c.Save(out);
+    Config r;
+    r.Load(out.child("MediaServer"));
+    REQUIRE(r.cells[1].members.size() == 3);
+    CHECK(r.cells[1].label == "Both");
+    CHECK(r.cells[1].FindMember("B")->slot == 4);
+    CHECK(r.cells[1].FindMember("D") != nullptr);
+    CHECK(r.cells[1].FindMember("Z") == nullptr);
+    CHECK(r.cells[0].members.size() == 1);
+}
+
+TEST_CASE("DMX input interface and protocol options round-trip and default to all", "[mediaserver]") {
+    Config c;
+    CHECK(c.sacnIn);
+    CHECK(c.artnetIn);
+    CHECK(c.inputInterface.empty());
+    CHECK(c.IsEmpty());
+    c.inputInterface = "192.168.1.20";
+    c.sacnIn = false;
+    CHECK_FALSE(c.IsEmpty());
+    pugi::xml_document out;
+    c.Save(out);
+    Config r;
+    r.Load(out.child("MediaServer"));
+    CHECK(r.inputInterface == "192.168.1.20");
+    CHECK_FALSE(r.sacnIn);
+    CHECK(r.artnetIn);
+}
+
+TEST_CASE("AcceptSender keeps senders on the chosen interface's subnet", "[mediaserver]") {
+    CHECK(AcceptSender("10.0.0.5", "", ""));
+    CHECK(AcceptSender("192.168.1.99", "192.168.1.20", "255.255.255.0"));
+    CHECK_FALSE(AcceptSender("192.168.2.99", "192.168.1.20", "255.255.255.0"));
+    CHECK(AcceptSender("10.1.2.3", "10.9.9.9", "255.0.0.0"));
+    CHECK_FALSE(AcceptSender("", "192.168.1.20", "255.255.255.0"));
+}
+
+TEST_CASE("DmxInputListener with both protocols off does not start", "[mediaserver]") {
+    DmxInputListener l;
+    CHECK_FALSE(l.Start({ 1 }, "", false, false));
+    CHECK_FALSE(l.IsRunning());
+}
