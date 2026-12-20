@@ -1,0 +1,329 @@
+{
+    "$schema": "https://json-schema.org/draft-07/schema#",
+    "title": "xLights Effect Panel Metadata",
+    "description": "Cross-platform description of an effect's configurable properties and UI layout",
+    "type": "object",
+    "required": ["effectName", "properties"],
+    "properties": {
+        "effectName": {
+            "type": "string",
+            "description": "Effect name as registered in EffectManager (e.g. 'Fire')"
+        },
+        "canvasMode": {
+            "type": "boolean",
+            "default": false,
+            "description": "When true, automatically enable Canvas mode in Layer Blending when this effect is selected"
+        },
+        "properties": {
+            "type": "array",
+            "items": { "$ref": "#/definitions/property" }
+        },
+        "groups": {
+            "type": "array",
+            "items": { "$ref": "#/definitions/group" },
+            "description": "Tab groups or section groups for organizing properties"
+        },
+        "visibilityRules": {
+            "type": "array",
+            "items": { "$ref": "#/definitions/visibilityRule" },
+            "description": "Conditional enable/disable/show/hide rules"
+        },
+        "summary": {
+            "type": "string",
+            "description": "One or two plain sentences on what the effect looks like or is for, so an automation client can pick an effect (served by listEffectTypes / describeEffect). Not shown by the panels; 'description' is the text the desktop panel shows at its top."
+        },
+        "clientNotes": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Notes for automation clients writing this effect's settings (served by describeEffect). Not used by the panels; 'notes' stays for panel developers."
+        }
+    },
+    "definitions": {
+        "serializedSetting": {
+            "type": "object",
+            "description": "One setting a 'custom' row saves, in the shape describeEffect returns. Either key or keyPattern+n.",
+            "properties": {
+                "key": { "type": "string", "description": "The exact settings key, e.g. 'C_BUTTON_Palette1', 'T_CHOICE_LayerMethod'." },
+                "keyPattern": { "type": "string", "description": "A numbered family of keys with {N} for the number, e.g. 'E_SLIDER_DMX{N}'." },
+                "n": { "type": "array", "items": { "type": "integer" }, "description": "First and last N for keyPattern." },
+                "label": { "type": "string" },
+                "type": { "type": "string", "enum": ["int", "float", "bool", "enum", "string", "color", "file", "font"] },
+                "control": { "type": "string", "description": "What edits it: slider, checkbox, choice, spin, text, filepicker, fontpicker, colourpicker, palette, subbuffer." },
+                "default": { "description": "Default as stored (checkboxes 0/1)." },
+                "min": { "type": "number" },
+                "max": { "type": "number" },
+                "divisor": { "type": "integer", "description": "With decimal: the shown value is saved and the slider steps by 1/divisor. Without: the saved integer is the shown value x divisor." },
+                "decimal": { "type": "boolean", "description": "The value is a decimal number as shown." },
+                "options": { "type": "array", "items": { "type": "string" }, "description": "Choices. An enum entry without options or optionsSource takes the row's options." },
+                "optionsSource": { "type": "string", "description": "Where the choices come from at run time (a dynamicOptions source, or 'stateNames')." },
+                "valueCurve": {
+                    "type": "object",
+                    "description": "The value curve that animates it: key (or keyPattern), min, max, divisor.",
+                    "properties": {
+                        "key": { "type": "string" },
+                        "keyPattern": { "type": "string" },
+                        "min": { "type": "number" },
+                        "max": { "type": "number" },
+                        "divisor": { "type": "integer" }
+                    }
+                },
+                "description": { "type": "string" }
+            }
+        },
+        "property": {
+            "type": "object",
+            "required": ["id", "label", "type", "controlType"],
+            "properties": {
+                "id": {
+                    "type": "string",
+                    "description": "Property identifier (e.g. 'Fire_Height'). Setting key is derived from id + controlType."
+                },
+                "label": {
+                    "type": "string",
+                    "description": "Human-readable label"
+                },
+                "tooltip": {
+                    "type": "string",
+                    "description": "Tooltip text shown on hover for the primary control"
+                },
+                "type": {
+                    "type": "string",
+                    "enum": ["int", "float", "bool", "enum", "string", "color", "file", "font"],
+                    "description": "Semantic data type"
+                },
+                "controlType": {
+                    "type": "string",
+                    "enum": ["slider", "checkbox", "choice", "combobox", "spin", "text", "filepicker", "fontpicker", "colourpicker", "togglebutton", "point2d", "custom"],
+                    "description": "UI control type hint. 'point2d' expands into two slider rows suffixed X/Y; use minX/maxX/defaultX and minY/maxY/defaultY for per-axis bounds (falls back to min/max/default if absent)."
+                },
+                "serializedSettings": {
+                    "type": "array",
+                    "items": { "$ref": "#/definitions/serializedSetting" },
+                    "description": "For controlType 'custom': the settings the row's hand-built controls save (empty = saves nothing, e.g. buttons, previews, UI preferences). Read by describeEffect for automation clients; the panels ignore it."
+                },
+                "platform": {
+                    "type": "string",
+                    "enum": ["ipad", "desktop"],
+                    "description": "Platform gate for the entry. 'ipad' = iPad-only (desktop JsonEffectPanel::BuildPropertyRow skips it, so settings round-trip cleanly and no spdlog warning fires). 'desktop' = desktop-only (iPad skips in its layout walk). Absent = both. Used for custom touch-canvas controls like Morph_LineEditor and Sketch_PathEditor that only make sense on one platform."
+                },
+                "default": {
+                    "description": "Default value (type depends on 'type' field)"
+                },
+                "min": {
+                    "type": "number",
+                    "description": "Minimum value for numeric types"
+                },
+                "max": {
+                    "type": "number",
+                    "description": "Maximum value for numeric types"
+                },
+                "divisor": {
+                    "type": "integer",
+                    "default": 1,
+                    "description": "Float divisor. Slider stores value*divisor as int, text shows float. 1=int, 10=F1, 100=F2, 360=F360"
+                },
+                "valueCurve": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Whether this property supports value curves for animation"
+                },
+                "vcMin": {
+                    "type": "number",
+                    "description": "Value curve minimum (overrides 'min' when VC range differs from slider range)"
+                },
+                "vcMax": {
+                    "type": "number",
+                    "description": "Value curve maximum (overrides 'max' when VC range differs from slider range)"
+                },
+                "lockable": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Whether this property can be locked to prevent random effect changes"
+                },
+                "options": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "description": "Available choices for enum/choice types"
+                },
+                "dynamicOptions": {
+                    "type": "string",
+                    "description": "Source for dynamically populated options (e.g. 'faces', 'states', 'timingTracks', 'lyricTimingTracks', 'audioTracks', 'goboSlots1'/'goboSlots2' for the moving head gobo wheels, 'prismSlots' for its prism)"
+                },
+                "dynamicLabel": {
+                    "type": "object",
+                    "description": "FX-4b: value-driven label override. The row label is chosen by the live value of the controlling sibling 'property' via 'map', falling back to 'defaultLabel'. Mirrors desktop custom-panel SetLabel calls.",
+                    "required": ["property", "map"],
+                    "properties": {
+                        "property": { "type": "string", "description": "Controlling sibling property id" },
+                        "map": { "type": "object", "description": "Controlling value -> label text" },
+                        "defaultLabel": { "type": "string", "description": "Label when no map entry matches" }
+                    }
+                },
+                "separator": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Show a horizontal separator line above this property"
+                },
+                "suppressIfDefault": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Omit this property from the effect string when it has its default value"
+                },
+                "fileFilter": {
+                    "type": "string",
+                    "description": "File filter/wildcard for file picker controls"
+                },
+                "fileMessage": {
+                    "type": "string",
+                    "description": "Dialog title for file picker controls"
+                },
+                "minX": {
+                    "type": "number",
+                    "description": "Per-axis minimum for point2d controls (X axis). Falls back to 'min' if omitted."
+                },
+                "maxX": {
+                    "type": "number",
+                    "description": "Per-axis maximum for point2d controls (X axis). Falls back to 'max' if omitted."
+                },
+                "defaultX": {
+                    "type": "number",
+                    "description": "Per-axis default for point2d controls (X axis). Falls back to 'default' if omitted."
+                },
+                "minY": {
+                    "type": "number",
+                    "description": "Per-axis minimum for point2d controls (Y axis). Falls back to 'min' if omitted."
+                },
+                "maxY": {
+                    "type": "number",
+                    "description": "Per-axis maximum for point2d controls (Y axis). Falls back to 'max' if omitted."
+                },
+                "defaultY": {
+                    "type": "number",
+                    "description": "Per-axis default for point2d controls (Y axis). Falls back to 'default' if omitted."
+                }
+            }
+        },
+        "group": {
+            "type": "object",
+            "required": ["type"],
+            "properties": {
+                "type": {
+                    "type": "string",
+                    "enum": ["tabs", "section", "xyCenter"],
+                    "description": "tabs = wxNotebook, section = wxStaticBoxSizer, xyCenter = XY position control pair"
+                },
+                "xProperty": {
+                    "type": "string",
+                    "description": "Property id for horizontal (X) slider (xyCenter type)"
+                },
+                "yProperty": {
+                    "type": "string",
+                    "description": "Property id for vertical (Y) slider (xyCenter type)"
+                },
+                "wrapX": {
+                    "type": "string",
+                    "description": "Property id for Wrap X checkbox (xyCenter type, optional)"
+                },
+                "wrapY": {
+                    "type": "string",
+                    "description": "Property id for Wrap Y checkbox (xyCenter type, optional)"
+                },
+                "settingKey": {
+                    "type": "string",
+                    "description": "Setting key for tab selection (e.g. 'E_NOTEBOOK_Fan')"
+                },
+                "label": {
+                    "type": "string",
+                    "description": "Section label (for 'section' type)"
+                },
+                "tabs": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "required": ["label", "properties"],
+                        "properties": {
+                            "label": { "type": "string" },
+                            "properties": {
+                                "type": "array",
+                                "items": { "type": "string" },
+                                "description": "Property ids in this tab"
+                            }
+                        }
+                    },
+                    "description": "Tab definitions (for 'tabs' type)"
+                },
+                "properties": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "description": "Property ids in this section (for 'section' type)"
+                }
+            }
+        },
+        "visibilityRule": {
+            "type": "object",
+            "required": ["when"],
+            "properties": {
+                "when": {
+                    "type": "object",
+                    "properties": {
+                        "property": {
+                            "type": "string",
+                            "description": "Property id to check"
+                        },
+                        "equals": {
+                            "description": "Value to compare against"
+                        },
+                        "notEquals": {
+                            "description": "Value that should not match"
+                        },
+                        "oneOf": {
+                            "type": "array",
+                            "description": "List of values, any of which matches"
+                        },
+                        "notOneOf": {
+                            "type": "array",
+                            "description": "List of values; matches when the property value is NOT among them"
+                        },
+                        "greaterThan": {
+                            "description": "Numeric threshold; matches when the property value is greater"
+                        },
+                        "startsWith": {
+                            "type": "string",
+                            "description": "Matches when the property value begins with this prefix"
+                        },
+                        "any": {
+                            "type": "array",
+                            "items": { "type": "string" },
+                            "description": "List of property ids; rule triggers if ANY are true/checked"
+                        },
+                        "allOf": {
+                            "type": "array",
+                            "description": "FX-14: compound AND — list of sub-conditions (each a 'when'-shaped object). Met iff every sub-condition is met.",
+                            "items": { "type": "object" }
+                        }
+                    }
+                },
+                "enable": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "description": "Property ids to enable when condition is met"
+                },
+                "disable": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "description": "Property ids to disable when condition is met"
+                },
+                "show": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "description": "Property ids to show when condition is met"
+                },
+                "hide": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "description": "Property ids to hide when condition is met"
+                }
+            }
+        }
+    }
+}

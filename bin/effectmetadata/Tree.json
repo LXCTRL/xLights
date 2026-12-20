@@ -1,0 +1,35 @@
+{
+    "effectName": "Tree",
+    "summary": "Sweeping garland lights across horizontal branch rows, made for tree models; optional twinkling tree lights.",
+    "properties": [
+        {
+            "id": "Tree_Branches",
+            "label": "Number Branches",
+            "description": "Number of horizontal branch rows on the tree. The buffer height is divided evenly among branches, with garland lights sweeping across each row.",
+            "type": "int",
+            "controlType": "slider",
+            "default": 3,
+            "min": 1,
+            "max": 10,
+            "lockable": true
+        },
+        {
+            "id": "Tree_Speed",
+            "label": "Speed",
+            "description": "How fast the garland lights sweep across each branch row. Higher values make the animation cycle faster.",
+            "type": "int",
+            "controlType": "slider",
+            "default": 10,
+            "min": 1,
+            "max": 50
+        },
+        {
+            "id": "Tree_ShowLights",
+            "label": "Show Tree Lights",
+            "description": "When enabled, displays additional twinkling Christmas lights on the tree branches alongside the garland sweep animation.",
+            "type": "bool",
+            "controlType": "checkbox",
+            "default": false
+        }
+    ]
+}

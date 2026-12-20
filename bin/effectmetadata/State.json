@@ -1,0 +1,91 @@
+{
+    "effectName": "State",
+    "summary": "Lights the model's state definitions (named node groups such as digits or segments), one chosen state or states named by marks on a timing track.",
+    "properties": [
+        {
+            "id": "State_StateDefinition",
+            "label": "State Definition",
+            "type": "enum",
+            "controlType": "choice",
+            "options": [],
+            "default": "",
+            "dynamicOptions": "states",
+            "expandToFill": true,
+            "description": "Selects which state definition to use from the model's configured state maps (e.g., SingleNode, NodeRange, or custom state definitions)."
+        },
+        {
+            "id": "State_StateSource",
+            "label": "",
+            "description": "Choose between selecting a named state directly or driving states from a timing track. Each timing mark's label is matched to a state name.",
+            "type": "enum",
+            "controlType": "custom",
+            "default": "",
+            "serializedSettings": [
+                {
+                    "key": "E_CHOICE_State_State",
+                    "label": "State",
+                    "type": "enum",
+                    "control": "choice",
+                    "default": "",
+                    "optionsSource": "stateNames",
+                    "description": "The state of E_CHOICE_State_StateDefinition to show for the whole effect, or <ALL>. Send either this or E_CHOICE_State_TimingTrack, and leave the other key out rather than sending it empty."
+                },
+                {
+                    "key": "E_CHOICE_State_TimingTrack",
+                    "label": "Timing Track",
+                    "type": "enum",
+                    "control": "choice",
+                    "default": "",
+                    "optionsSource": "timingTracks",
+                    "description": "A timing track whose mark labels name the states to show. When set, it is used instead of E_CHOICE_State_State. Leave this key out when you use E_CHOICE_State_State."
+                }
+            ]
+        },
+        {
+            "id": "State_Mode",
+            "label": "Mode",
+            "type": "enum",
+            "controlType": "choice",
+            "options": [
+                "Default",
+                "Countdown",
+                "Time Countdown",
+                "Number",
+                "Iterate"
+            ],
+            "default": "Default",
+            "description": "Controls how timing track labels are interpreted. 'Default' uses labels as state names directly. 'Countdown' treats labels as numbers and counts down. 'Time Countdown' counts down from a time value (MM:SS). 'Number' displays digits for numeric values. 'Iterate' cycles through the listed states over the timing interval."
+        },
+        {
+            "id": "State_Color",
+            "label": "Color",
+            "type": "enum",
+            "controlType": "choice",
+            "options": [
+                "Graduate",
+                "Cycle",
+                "Allocate"
+            ],
+            "default": "Graduate",
+            "description": "Controls how palette colors are assigned to active states. 'Graduate' blends through the palette over time. 'Cycle' assigns a different palette color to each timing interval. 'Allocate' assigns a fixed palette color based on the state's index number."
+        },
+        {
+            "id": "State_Fade_Time",
+            "label": "Fade(ms)",
+            "type": "int",
+            "controlType": "slider",
+            "default": 0,
+            "min": 0,
+            "max": 1000,
+            "description": "Duration in milliseconds for states to fade in and out at the start and end of each timing interval. Set to 0 for instant on/off switching."
+        }
+    ],
+    "groups": [
+        {
+            "type": "section",
+            "label": "States",
+            "columns": 1,
+            "properties": ["State_StateSource"]
+        }
+    ]
+}

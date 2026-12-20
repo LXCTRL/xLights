@@ -1,0 +1,883 @@
+{
+    "effectName": "Moving Head",
+    "summary": "Positions and colours DMX moving-head fixtures: pan and tilt, fanned across fixtures, movement patterns and paths, colour, dimmer and shutter.",
+    "clientNotes": [
+        "The effect renders only from E_TEXTCTRL_MH1_Settings .. MH8_Settings: one command string per fixture slot, e.g. \"Pan: 90.0;Tilt: 10.0;PanOffset: 0.0;TiltOffset: 0.0;Groupings: 1.0;Cycles: 1.0;Heads: 1;Shutter: On\" (a slot that is not used is empty). The position, pattern and colour settings are what the panel builds those strings from; the effect does not read them. Easiest: copy the settings of an existing Moving Head effect (getEffect) and change the numbers.",
+        "Beam commands in the same string: \"Zoom: 50\", \"Iris: 100\", \"Focus: 40\" and \"Frost: 0\" are percentages (Zoom 0 is the fixture's narrowest beam, Iris 100 fully open), \"Strobe: 8.0\" is a rate in Hz (0 holds the shutter open). Each also takes a value curve as \"Zoom VC: <curve>\" with ';' written as '@'. A head only acts on one its model has a channel (or a Strobe shutter range) for. Gobos: \"Gobo1: Dots\" (or \"Gobo2: 3\") picks a slot of gobo wheel 1 or 2 by the name the model gives it or its 1-based number; \"Gobo1Rotate: 12.5\" turns it in rpm (negative counter-clockwise, 0 indexes to 0 degrees) and \"Gobo1Shake: 4.0\" shakes the selected slot in Hz; both take \" VC\" value curves too. \"Prism: 3 Facet\" picks a prism slot the same way (\"Prism: Off\" for none) and \"PrismRotate: 10.0\" turns it in rpm; \"ColorScroll: 20.0\" spins a colour wheel in turns a minute (negative backwards), overriding the colour; both take \" VC\" value curves."
+    ],
+    "properties": [
+        {
+            "id": "MHPan",
+            "settingPrefix": "SLIDER",
+            "label": "Pan (deg)",
+            "description": "The horizontal pan angle in degrees for the moving head fixture. Controls left/right beam positioning.",
+            "type": "float",
+            "controlType": "slider",
+            "default": 0.0,
+            "min": -1800,
+            "max": 1800,
+            "divisor": 10,
+            "valueCurve": true
+        },
+        {
+            "id": "MHTilt",
+            "settingPrefix": "SLIDER",
+            "label": "Tilt (deg)",
+            "description": "The vertical tilt angle in degrees for the moving head fixture. Controls up/down beam positioning.",
+            "type": "float",
+            "controlType": "slider",
+            "default": 0.0,
+            "min": -1800,
+            "max": 1800,
+            "divisor": 10,
+            "valueCurve": true
+        },
+        {
+            "id": "MHPanOffset",
+            "settingPrefix": "SLIDER",
+            "label": "Fan Pan",
+            "description": "Pan offset in degrees applied incrementally across grouped fixtures, fanning them apart horizontally. Creates a spread effect when multiple heads are grouped.",
+            "type": "float",
+            "controlType": "slider",
+            "default": 0.0,
+            "min": -1800,
+            "max": 1800,
+            "divisor": 10,
+            "valueCurve": true
+        },
+        {
+            "id": "MHTiltOffset",
+            "settingPrefix": "SLIDER",
+            "label": "Fan Tilt",
+            "description": "Tilt offset in degrees applied incrementally across grouped fixtures, fanning them apart vertically. Creates a spread effect when multiple heads are grouped.",
+            "type": "float",
+            "controlType": "slider",
+            "default": 0.0,
+            "min": -1800,
+            "max": 1800,
+            "divisor": 10,
+            "valueCurve": true
+        },
+        {
+            "id": "MHGroupings",
+            "label": "Groupings",
+            "description": "Number of fixture groupings for fan offset distribution. Fixtures within the same group share the same pan/tilt, with fan offsets applied between groups.",
+            "type": "int",
+            "controlType": "slider",
+            "default": 1,
+            "min": 1,
+            "max": 6,
+            "valueCurve": true
+        },
+        {
+            "id": "MHCycles",
+            "settingPrefix": "SLIDER",
+            "label": "Cycles",
+            "description": "Number of full movement cycles to complete over the effect duration. Controls how many times a pathing animation repeats.",
+            "type": "float",
+            "controlType": "slider",
+            "default": 0.1,
+            "min": 0,
+            "max": 100,
+            "divisor": 10
+        },
+        {
+            "id": "MHPathDef",
+            "label": "MHPathDef",
+            "description": "Encoded definition string for the movement path. Defines waypoints and curves that the moving head beam follows over time.",
+            "type": "string",
+            "controlType": "text",
+            "platform": "desktop",
+            "default": ""
+        },
+        {
+            "id": "MHFixtures",
+            "label": "",
+            "type": "string",
+            "controlType": "custom",
+            "platform": "ipad",
+            "default": "",
+            "description": "iPad-only fixture selection: eight toggles for Moving Head slots 1-8. Each toggle flips the matching MH*_Settings entry between active and empty. Position slider changes (Pan / Tilt / Offsets / Groupings / Cycles) automatically re-sync into every active fixture, as do the Pattern, shutter and Link settings. Colour, dimmer intensity, waypoint path drawing and parametric patterns each have their own tab."
+        },
+        {
+            "id": "MHIpadInfo",
+            "label": "",
+            "type": "string",
+            "controlType": "custom",
+            "platform": "ipad",
+            "default": "",
+            "description": "iPad-only explanatory banner for the Moving Head inspector."
+        },
+        {
+            "id": "MHColorRow",
+            "label": "",
+            "type": "string",
+            "controlType": "custom",
+            "platform": "ipad",
+            "default": "",
+            "description": "iPad single-colour authoring: SwiftUI ColorPicker writes a single HSV triple into the active fixtures' Color: command."
+        },
+        {
+            "id": "MHColorWheelRow",
+            "label": "",
+            "type": "string",
+            "controlType": "custom",
+            "platform": "ipad",
+            "default": "",
+            "description": "iPad colour-wheel picker for colour-wheel fixtures: a strip of the model's wheel slots that writes a single-colour Wheel: command. Hidden for RGB/CMYW fixtures."
+        },
+        {
+            "id": "MHDimmerRow",
+            "label": "",
+            "type": "string",
+            "controlType": "custom",
+            "platform": "ipad",
+            "default": "",
+            "description": "iPad dimmer intensity authoring: a flat-ramp 0..100% slider that writes a constant Dimmer: command into the active fixtures."
+        },
+        {
+            "id": "MHPathRow",
+            "label": "",
+            "type": "string",
+            "controlType": "custom",
+            "platform": "ipad",
+            "default": "",
+            "description": "iPad waypoint path editor: a touch Canvas that draws Bezier (line / quadratic / cubic) waypoint paths plus path presets, writing the same Path: command desktop's Effect Assist reads."
+        },
+        {
+            "id": "MHPathScale",
+            "settingPrefix": "SLIDER",
+            "label": "Scale",
+            "description": "Scales the size of the movement path. Positive values enlarge the path, negative values shrink it, and zero uses the default size.",
+            "type": "float",
+            "controlType": "slider",
+            "default": 0.0,
+            "min": -100,
+            "max": 100,
+            "divisor": 10,
+            "valueCurve": true
+        },
+        {
+            "id": "MHTimeOffset",
+            "settingPrefix": "SLIDER",
+            "label": "Time Offset",
+            "description": "Shifts the starting point in time along the movement path. Use to stagger multiple fixtures following the same path at different phases.",
+            "type": "float",
+            "controlType": "slider",
+            "default": 0.0,
+            "min": -1000,
+            "max": 1000,
+            "divisor": 10,
+            "valueCurve": true
+        },
+        {
+            "id": "MHIgnorePan",
+            "label": "Ignore Pan",
+            "description": "When enabled, the pan component of the path is ignored, keeping the fixture at its current horizontal position while only tilt changes.",
+            "type": "bool",
+            "controlType": "checkbox",
+            "default": false
+        },
+        {
+            "id": "MHIgnoreTilt",
+            "label": "Ignore Tilt",
+            "description": "When enabled, the tilt component of the path is ignored, keeping the fixture at its current vertical position while only pan changes.",
+            "type": "bool",
+            "controlType": "checkbox",
+            "default": false
+        },
+        {
+            "id": "AUTO_SHUTTER",
+            "label": "Auto Shutter",
+            "description": "When enabled, the fixture shutter automatically opens when the dimmer is above zero and closes when the dimmer is zero, preventing unwanted light leaks during repositioning.",
+            "type": "bool",
+            "controlType": "checkbox",
+            "default": false
+        },
+        {
+            "id": "MHShutterEnable",
+            "label": "Enable Shutter",
+            "description": "Holds the fixture shutter open at the model's Shutter On value for the whole effect. Auto Shutter still takes over when it is active.",
+            "type": "bool",
+            "controlType": "checkbox",
+            "default": false
+        },
+        {
+            "id": "MHZoomEnable",
+            "label": "Set Zoom",
+            "description": "Drives the fixture's zoom channel. Needs a Zoom channel on the model.",
+            "type": "bool",
+            "controlType": "checkbox",
+            "default": false
+        },
+        {
+            "id": "MHZoom",
+            "label": "Zoom (%)",
+            "description": "Beam size in percent of the fixture's zoom range: 0 is its narrowest beam, 100 its widest.",
+            "type": "int",
+            "controlType": "slider",
+            "default": 50,
+            "min": 0,
+            "max": 100,
+            "valueCurve": true,
+            "vcMin": 0,
+            "vcMax": 100
+        },
+        {
+            "id": "MHIrisEnable",
+            "label": "Set Iris",
+            "description": "Drives the fixture's iris channel. Needs an Iris channel on the model.",
+            "type": "bool",
+            "controlType": "checkbox",
+            "default": false
+        },
+        {
+            "id": "MHIris",
+            "label": "Iris (% open)",
+            "description": "How far open the iris is: 100 is fully open.",
+            "type": "int",
+            "controlType": "slider",
+            "default": 100,
+            "min": 0,
+            "max": 100,
+            "valueCurve": true,
+            "vcMin": 0,
+            "vcMax": 100
+        },
+        {
+            "id": "MHFocusEnable",
+            "label": "Set Focus",
+            "description": "Drives the fixture's focus channel. Needs a Focus channel on the model.",
+            "type": "bool",
+            "controlType": "checkbox",
+            "default": false
+        },
+        {
+            "id": "MHFocus",
+            "label": "Focus (%)",
+            "description": "Position along the focus travel. The preview is sharpest at the model's Focus Sharp point.",
+            "type": "int",
+            "controlType": "slider",
+            "default": 50,
+            "min": 0,
+            "max": 100,
+            "valueCurve": true,
+            "vcMin": 0,
+            "vcMax": 100
+        },
+        {
+            "id": "MHFrostEnable",
+            "label": "Set Frost",
+            "description": "Drives the fixture's frost channel. Needs a Frost channel on the model.",
+            "type": "bool",
+            "controlType": "checkbox",
+            "default": false
+        },
+        {
+            "id": "MHFrost",
+            "label": "Frost (%)",
+            "description": "Amount of frost: softens and widens the beam.",
+            "type": "int",
+            "controlType": "slider",
+            "default": 0,
+            "min": 0,
+            "max": 100,
+            "valueCurve": true,
+            "vcMin": 0,
+            "vcMax": 100
+        },
+        {
+            "id": "MHStrobeEnable",
+            "label": "Set Strobe",
+            "description": "Writes a strobe rate to the shutter. Needs a Strobe range in the model's Shutter Ranges.",
+            "type": "bool",
+            "controlType": "checkbox",
+            "default": false
+        },
+        {
+            "id": "MHStrobe",
+            "settingPrefix": "SLIDER",
+            "label": "Strobe (Hz)",
+            "description": "Strobe rate in flashes per second, clamped to the fixture's strobe range. 0 holds the shutter open.",
+            "type": "float",
+            "controlType": "slider",
+            "default": 5.0,
+            "min": 0,
+            "max": 500,
+            "divisor": 10,
+            "valueCurve": true
+        },
+        {
+            "id": "MHGobo1Enable",
+            "label": "Set Gobo 1",
+            "description": "Selects a gobo on the fixture's gobo wheel 1. Needs gobo wheel 1 on the model.",
+            "type": "bool",
+            "controlType": "checkbox",
+            "default": false
+        },
+        {
+            "id": "MHGobo1",
+            "settingPrefix": "TEXTCTRL",
+            "label": "Gobo 1",
+            "description": "The gobo slot to show, by the name the model's gobo wheel 1 gives it (or its 1-based number).",
+            "type": "enum",
+            "controlType": "choice",
+            "options": [],
+            "default": "",
+            "dynamicOptions": "goboSlots1"
+        },
+        {
+            "id": "MHGobo1RotateEnable",
+            "label": "Rotate Gobo 1",
+            "description": "Turns gobo wheel 1's gobo. Needs a rotation channel on that wheel.",
+            "type": "bool",
+            "controlType": "checkbox",
+            "default": false
+        },
+        {
+            "id": "MHGobo1Rotate",
+            "settingPrefix": "SLIDER",
+            "label": "Gobo 1 Rotate (rpm)",
+            "description": "Gobo rotation in revolutions per minute; negative turns counter-clockwise, 0 indexes the gobo to 0 degrees. Clamped to the fixture's speeds.",
+            "type": "float",
+            "controlType": "slider",
+            "default": 0.0,
+            "min": -1200,
+            "max": 1200,
+            "divisor": 10,
+            "valueCurve": true
+        },
+        {
+            "id": "MHGobo1ShakeEnable",
+            "label": "Shake Gobo 1",
+            "description": "Shakes the selected gobo. Needs a shake range for that slot on gobo wheel 1.",
+            "type": "bool",
+            "controlType": "checkbox",
+            "default": false
+        },
+        {
+            "id": "MHGobo1Shake",
+            "settingPrefix": "SLIDER",
+            "label": "Gobo 1 Shake (Hz)",
+            "description": "Gobo shake rate in shakes per second, clamped to the fixture's shake range for the slot.",
+            "type": "float",
+            "controlType": "slider",
+            "default": 5.0,
+            "min": 0,
+            "max": 200,
+            "divisor": 10,
+            "valueCurve": true
+        },
+        {
+            "id": "MHGobo2Enable",
+            "label": "Set Gobo 2",
+            "description": "Selects a gobo on the fixture's gobo wheel 2. Needs gobo wheel 2 on the model.",
+            "type": "bool",
+            "controlType": "checkbox",
+            "default": false
+        },
+        {
+            "id": "MHGobo2",
+            "settingPrefix": "TEXTCTRL",
+            "label": "Gobo 2",
+            "description": "The gobo slot to show, by the name the model's gobo wheel 2 gives it (or its 1-based number).",
+            "type": "enum",
+            "controlType": "choice",
+            "options": [],
+            "default": "",
+            "dynamicOptions": "goboSlots2"
+        },
+        {
+            "id": "MHGobo2RotateEnable",
+            "label": "Rotate Gobo 2",
+            "description": "Turns gobo wheel 2's gobo. Needs a rotation channel on that wheel.",
+            "type": "bool",
+            "controlType": "checkbox",
+            "default": false
+        },
+        {
+            "id": "MHGobo2Rotate",
+            "settingPrefix": "SLIDER",
+            "label": "Gobo 2 Rotate (rpm)",
+            "description": "Gobo rotation in revolutions per minute; negative turns counter-clockwise, 0 indexes the gobo to 0 degrees. Clamped to the fixture's speeds.",
+            "type": "float",
+            "controlType": "slider",
+            "default": 0.0,
+            "min": -1200,
+            "max": 1200,
+            "divisor": 10,
+            "valueCurve": true
+        },
+        {
+            "id": "MHGobo2ShakeEnable",
+            "label": "Shake Gobo 2",
+            "description": "Shakes the selected gobo. Needs a shake range for that slot on gobo wheel 2.",
+            "type": "bool",
+            "controlType": "checkbox",
+            "default": false
+        },
+        {
+            "id": "MHGobo2Shake",
+            "settingPrefix": "SLIDER",
+            "label": "Gobo 2 Shake (Hz)",
+            "description": "Gobo shake rate in shakes per second, clamped to the fixture's shake range for the slot.",
+            "type": "float",
+            "controlType": "slider",
+            "default": 5.0,
+            "min": 0,
+            "max": 200,
+            "divisor": 10,
+            "valueCurve": true
+        },
+        {
+            "id": "MHPrismEnable",
+            "label": "Set Prism",
+            "description": "Puts a prism slot in the beam (or takes it out). Needs a prism channel on the model.",
+            "type": "bool",
+            "controlType": "checkbox",
+            "default": false
+        },
+        {
+            "id": "MHPrism",
+            "settingPrefix": "TEXTCTRL",
+            "label": "Prism",
+            "description": "The prism slot, by the name the model gives it (or its 1-based number); \"Off\" picks the slot with no prism.",
+            "type": "enum",
+            "controlType": "choice",
+            "options": [],
+            "default": "",
+            "dynamicOptions": "prismSlots"
+        },
+        {
+            "id": "MHPrismRotateEnable",
+            "label": "Rotate Prism",
+            "description": "Turns the prism. Needs a prism rotation channel.",
+            "type": "bool",
+            "controlType": "checkbox",
+            "default": false
+        },
+        {
+            "id": "MHPrismRotate",
+            "settingPrefix": "SLIDER",
+            "label": "Prism Rotate (rpm)",
+            "description": "Prism rotation in revolutions per minute; negative turns counter-clockwise, 0 indexes it to 0 degrees. Clamped to the fixture's speeds.",
+            "type": "float",
+            "controlType": "slider",
+            "default": 0.0,
+            "min": -1200,
+            "max": 1200,
+            "divisor": 10,
+            "valueCurve": true
+        },
+        {
+            "id": "MHColorScrollEnable",
+            "label": "Scroll Color Wheel",
+            "description": "Spins the colour wheel continuously, overriding the colour. Needs a scroll range on the model's colour wheel.",
+            "type": "bool",
+            "controlType": "checkbox",
+            "default": false
+        },
+        {
+            "id": "MHColorScroll",
+            "settingPrefix": "SLIDER",
+            "label": "Color Scroll (rpm)",
+            "description": "Colour wheel speed in turns per minute; negative turns it backwards. Clamped to the fixture's scroll speeds.",
+            "type": "float",
+            "controlType": "slider",
+            "default": 10.0,
+            "min": -1200,
+            "max": 1200,
+            "divisor": 10,
+            "valueCurve": true
+        },
+        {
+            "id": "MHPatternEnable",
+            "label": "Enable Pattern",
+            "description": "Drives Pan/Tilt from a parametric shape generator instead of (or on top of) the waypoint path.",
+            "type": "bool",
+            "controlType": "checkbox",
+            "default": false
+        },
+        {
+            "id": "MHPattern",
+            "label": "Shape",
+            "description": "Parametric shape the beam traces over the effect duration. Modelled on QLC+ EFX shapes.",
+            "type": "enum",
+            "controlType": "choice",
+            "default": "Circle",
+            "options": [
+                "Circle",
+                "Eight",
+                "Line",
+                "Line2",
+                "Diamond",
+                "Square",
+                "SquareChoppy",
+                "SquareTrue",
+                "Leaf",
+                "Lissajous"
+            ]
+        },
+        {
+            "id": "MHPatternWidth",
+            "label": "Width",
+            "description": "Half-width of the pattern in pan degrees.",
+            "type": "int",
+            "controlType": "slider",
+            "default": 90,
+            "min": 0,
+            "max": 180
+        },
+        {
+            "id": "MHPatternHeight",
+            "label": "Height",
+            "description": "Half-height of the pattern in tilt degrees.",
+            "type": "int",
+            "controlType": "slider",
+            "default": 45,
+            "min": 0,
+            "max": 180
+        },
+        {
+            "id": "MHPatternXOffset",
+            "label": "X Offset",
+            "description": "Pan-axis centre of the pattern in degrees.",
+            "type": "int",
+            "controlType": "slider",
+            "default": 0,
+            "min": -180,
+            "max": 180
+        },
+        {
+            "id": "MHPatternYOffset",
+            "label": "Y Offset",
+            "description": "Tilt-axis centre of the pattern in degrees.",
+            "type": "int",
+            "controlType": "slider",
+            "default": 0,
+            "min": -180,
+            "max": 180
+        },
+        {
+            "id": "MHPatternRotation",
+            "label": "Rotation",
+            "description": "Rotates the whole pattern about its centre, in degrees. Animate it with a value curve to spin the shape over the effect.",
+            "type": "int",
+            "controlType": "slider",
+            "default": 0,
+            "min": 0,
+            "max": 360,
+            "valueCurve": true,
+            "vcMin": 0,
+            "vcMax": 360
+        },
+        {
+            "id": "MHPatternStartOffset",
+            "label": "Start Offset",
+            "description": "Shifts where along the shape the beam starts, in degrees.",
+            "type": "int",
+            "controlType": "slider",
+            "default": 0,
+            "min": 0,
+            "max": 360
+        },
+        {
+            "id": "MHPatternPhaseOffset",
+            "label": "Head Spread",
+            "description": "Staggers grouped fixtures along the shape so they chase each other around it. Only meaningful for a model group.",
+            "type": "int",
+            "controlType": "slider",
+            "default": 0,
+            "min": -360,
+            "max": 360
+        },
+        {
+            "id": "MHPatternXFreq",
+            "label": "X Frequency",
+            "description": "Lissajous only: pan-axis frequency multiplier.",
+            "type": "int",
+            "controlType": "slider",
+            "default": 2,
+            "min": 0,
+            "max": 32
+        },
+        {
+            "id": "MHPatternYFreq",
+            "label": "Y Frequency",
+            "description": "Lissajous only: tilt-axis frequency multiplier.",
+            "type": "int",
+            "controlType": "slider",
+            "default": 3,
+            "min": 0,
+            "max": 32
+        },
+        {
+            "id": "MHPatternXPhase",
+            "label": "X Phase",
+            "description": "Lissajous only: pan-axis phase in degrees.",
+            "type": "int",
+            "controlType": "slider",
+            "default": 90,
+            "min": 0,
+            "max": 360
+        },
+        {
+            "id": "MHPatternYPhase",
+            "label": "Y Phase",
+            "description": "Lissajous only: tilt-axis phase in degrees.",
+            "type": "int",
+            "controlType": "slider",
+            "default": 0,
+            "min": 0,
+            "max": 360
+        },
+        {
+            "id": "MHLinkToNext",
+            "label": "Link end position to next Moving Head effect",
+            "description": "Snaps every active head's Pan/Tilt to where the next Moving Head effect on this row starts, and forces the Dimmer to 0 so the head moves into position dark.",
+            "type": "bool",
+            "controlType": "checkbox",
+            "default": false
+        },
+        {
+            "id": "MHLinkRow",
+            "label": "",
+            "type": "string",
+            "controlType": "custom",
+            "platform": "ipad",
+            "default": "",
+            "description": "iPad Link tab body: per-head sync preview plus a Re-sync button, mirroring desktop's StaticText_MHLinkPreview."
+        },
+        {
+            "id": "MH1_Settings",
+            "label": "MH1_Settings",
+            "description": "Per-fixture override settings for moving head fixture 1. Stores individual pan, tilt, and other parameters that differ from the group defaults.",
+            "type": "string",
+            "controlType": "text",
+            "platform": "desktop",
+            "default": ""
+        },
+        {
+            "id": "MH2_Settings",
+            "label": "MH2_Settings",
+            "description": "Per-fixture override settings for moving head fixture 2.",
+            "type": "string",
+            "controlType": "text",
+            "platform": "desktop",
+            "default": ""
+        },
+        {
+            "id": "MH3_Settings",
+            "label": "MH3_Settings",
+            "description": "Per-fixture override settings for moving head fixture 3.",
+            "type": "string",
+            "controlType": "text",
+            "platform": "desktop",
+            "default": ""
+        },
+        {
+            "id": "MH4_Settings",
+            "label": "MH4_Settings",
+            "description": "Per-fixture override settings for moving head fixture 4.",
+            "type": "string",
+            "controlType": "text",
+            "platform": "desktop",
+            "default": ""
+        },
+        {
+            "id": "MH5_Settings",
+            "label": "MH5_Settings",
+            "description": "Per-fixture override settings for moving head fixture 5.",
+            "type": "string",
+            "controlType": "text",
+            "platform": "desktop",
+            "default": ""
+        },
+        {
+            "id": "MH6_Settings",
+            "label": "MH6_Settings",
+            "description": "Per-fixture override settings for moving head fixture 6.",
+            "type": "string",
+            "controlType": "text",
+            "platform": "desktop",
+            "default": ""
+        },
+        {
+            "id": "MH7_Settings",
+            "label": "MH7_Settings",
+            "description": "Per-fixture override settings for moving head fixture 7.",
+            "type": "string",
+            "controlType": "text",
+            "platform": "desktop",
+            "default": ""
+        },
+        {
+            "id": "MH8_Settings",
+            "label": "MH8_Settings",
+            "description": "Per-fixture override settings for moving head fixture 8.",
+            "type": "string",
+            "controlType": "text",
+            "platform": "desktop",
+            "default": ""
+        }
+    ],
+    "groups": [
+        {
+            "type": "tabs",
+            "tabs": [
+                {
+                    "label": "Color",
+                    "properties": [
+                        "MHColorRow"
+                    ]
+                },
+                {
+                    "label": "ColorWheel",
+                    "properties": [
+                        "AUTO_SHUTTER"
+                    ]
+                }
+            ],
+            "settingKey": "E_NOTEBOOK2"
+        },
+        {
+            "type": "tabs",
+            "tabs": [
+                {
+                    "label": "Position",
+                    "properties": [
+                        "MHIpadInfo",
+                        "MHFixtures",
+                        "MHPan",
+                        "MHTilt",
+                        "MHPanOffset",
+                        "MHTiltOffset",
+                        "MHGroupings",
+                        "MHCycles"
+                    ]
+                },
+                {
+                    "label": "Dimmer",
+                    "properties": [
+                        "MHDimmerRow"
+                    ]
+                },
+                {
+                    "label": "Pathing",
+                    "properties": [
+                        "MHPathRow",
+                        "MHPathDef",
+                        "MHPathScale",
+                        "MHTimeOffset",
+                        "MHIgnorePan",
+                        "MHIgnoreTilt"
+                    ]
+                },
+                {
+                    "label": "Pattern",
+                    "properties": [
+                        "MHPatternEnable",
+                        "MHPattern",
+                        "MHPatternWidth",
+                        "MHPatternHeight",
+                        "MHPatternXOffset",
+                        "MHPatternYOffset",
+                        "MHPatternRotation",
+                        "MHPatternStartOffset",
+                        "MHPatternPhaseOffset",
+                        "MHPatternXFreq",
+                        "MHPatternYFreq",
+                        "MHPatternXPhase",
+                        "MHPatternYPhase"
+                    ]
+                },
+                {
+                    "label": "Control",
+                    "properties": [
+                        "AUTO_SHUTTER",
+                        "MHShutterEnable"
+                    ]
+                },
+                {
+                    "label": "Beam",
+                    "properties": [
+                        "MHZoomEnable",
+                        "MHZoom",
+                        "MHIrisEnable",
+                        "MHIris",
+                        "MHFocusEnable",
+                        "MHFocus",
+                        "MHFrostEnable",
+                        "MHFrost",
+                        "MHStrobeEnable",
+                        "MHStrobe",
+                        "MHGobo1Enable",
+                        "MHGobo1",
+                        "MHGobo1RotateEnable",
+                        "MHGobo1Rotate",
+                        "MHGobo1ShakeEnable",
+                        "MHGobo1Shake",
+                        "MHGobo2Enable",
+                        "MHGobo2",
+                        "MHGobo2RotateEnable",
+                        "MHGobo2Rotate",
+                        "MHGobo2ShakeEnable",
+                        "MHGobo2Shake",
+                        "MHPrismEnable",
+                        "MHPrism",
+                        "MHPrismRotateEnable",
+                        "MHPrismRotate",
+                        "MHColorScrollEnable",
+                        "MHColorScroll"
+                    ]
+                },
+                {
+                    "label": "Link",
+                    "properties": [
+                        "MHLinkToNext",
+                        "MHLinkRow"
+                    ]
+                },
+                {
+                    "label": "Status",
+                    "properties": []
+                }
+            ],
+            "settingKey": "E_NOTEBOOK1"
+        }
+    ],
+    "visibilityRules": [
+        {
+            "when": {
+                "property": "MHPatternEnable",
+                "equals": true
+            },
+            "enable": [
+                "MHPattern",
+                "MHPatternWidth",
+                "MHPatternHeight",
+                "MHPatternXOffset",
+                "MHPatternYOffset",
+                "MHPatternRotation",
+                "MHPatternStartOffset",
+                "MHPatternPhaseOffset",
+                "MHPatternXFreq",
+                "MHPatternYFreq",
+                "MHPatternXPhase",
+                "MHPatternYPhase"
+            ]
+        },
+        {
+            "when": {
+                "property": "MHPattern",
+                "equals": "Lissajous"
+            },
+            "enable": [
+                "MHPatternXFreq",
+                "MHPatternYFreq",
+                "MHPatternXPhase",
+                "MHPatternYPhase"
+            ]
+        }
+    ]
+}

@@ -1,0 +1,30 @@
+{
+    "effectName": "Glediator",
+    "summary": "Plays back a pre-rendered pixel animation from a Glediator (.gled), Jinx (.out) or CSV file on the model.",
+    "properties": [
+        {
+            "id": "Glediator_Filename",
+            "label": "Glediator File",
+            "type": "file",
+            "controlType": "filepicker",
+            "mediaType": "BinaryFile",
+            "default": "",
+            "fileFilter": "Glediator Files (*.gled)|*.gled|Jinx! Glediator files (*.out)|*.out|CSV files (*.csv)|*.csv",
+            "fileMessage": "Select a glediator file",
+            "description": "Path to a Glediator (.gled), Jinx (.out), or CSV file containing pre-rendered pixel data to play back on the model."
+        },
+        {
+            "id": "Glediator_DurationTreatment",
+            "label": "Duration Treatment",
+            "type": "enum",
+            "controlType": "choice",
+            "options": [
+                "Normal",
+                "Loop",
+                "Slow/Accelerate"
+            ],
+            "default": "Normal",
+            "description": "How to handle timing when the file length differs from the effect duration. Normal stops at the end, Loop restarts from the beginning, Slow/Accelerate stretches or compresses playback to fit."
+        }
+    ]
+}

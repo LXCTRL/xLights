@@ -1,0 +1,39 @@
+{
+    "effectName": "Snowstorm",
+    "summary": "Particles that wander across the model leaving fading trails, like a blowing snowstorm.",
+    "properties": [
+        {
+            "id": "Snowstorm_Count",
+            "label": "Max flakes",
+            "type": "int",
+            "controlType": "slider",
+            "default": 50,
+            "min": 0,
+            "max": 100,
+            "lockable": true,
+            "description": "Number of snowstorm particles wandering across the buffer. Each particle leaves a fading trail behind it."
+        },
+        {
+            "id": "Snowstorm_Length",
+            "label": "Trail Length",
+            "type": "int",
+            "controlType": "slider",
+            "default": 50,
+            "min": 0,
+            "max": 100,
+            "lockable": true,
+            "description": "Maximum length of the fading trail behind each particle. Longer trails create streaky, wind-blown looks."
+        },
+        {
+            "id": "Snowstorm_Speed",
+            "label": "Speed",
+            "type": "int",
+            "controlType": "slider",
+            "default": 10,
+            "min": 1,
+            "max": 50,
+            "lockable": true,
+            "description": "Controls how fast each particle moves and how quickly trails grow and decay. Higher values produce more energetic, rapid movement."
+        }
+    ]
+}
