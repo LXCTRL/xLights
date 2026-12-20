@@ -1,0 +1,7 @@
+C:/Users/willi/Documents/xLights/cmake_ninja/CMakeFiles/xLights.dir
+C:/Users/willi/Documents/xLights/cmake_ninja/CMakeFiles/vulkan_shaders.dir
+C:/Users/willi/Documents/xLights/cmake_ninja/CMakeFiles/edit_cache.dir
+C:/Users/willi/Documents/xLights/cmake_ninja/CMakeFiles/rebuild_cache.dir
+C:/Users/willi/Documents/xLights/cmake_ninja/CMakeFiles/list_install_components.dir
+C:/Users/willi/Documents/xLights/cmake_ninja/CMakeFiles/install.dir
+C:/Users/willi/Documents/xLights/cmake_ninja/CMakeFiles/install/local.dir
