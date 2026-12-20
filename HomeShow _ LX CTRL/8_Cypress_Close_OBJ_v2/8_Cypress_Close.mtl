@@ -1,0 +1,462 @@
+newmtl mat_0
+Kd 1.0000 1.0000 1.0000
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+map_Kd tex_mat_0.png
+
+newmtl mat_1
+Kd 0.9137 0.9137 0.8941
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_2
+Kd 0.6824 0.7020 0.7137
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_3
+Kd 0.7686 0.7804 0.7882
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_4
+Kd 1.0000 1.0000 1.0000
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+map_Kd tex_mat_4.png
+
+newmtl mat_5
+Kd 0.9529 0.9490 0.9333
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_6
+Kd 0.8510 0.8510 0.8392
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_7
+Kd 0.9020 0.8941 0.8706
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_8
+Kd 0.9412 0.9333 0.9098
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_9
+Kd 1.0000 0.9569 0.8392
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_10
+Kd 0.2902 0.1725 0.1333
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_11
+Kd 0.1490 0.1961 0.2275
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_12
+Kd 0.6235 0.7059 0.7216
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_13
+Kd 0.2275 0.1333 0.0980
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_14
+Kd 0.1373 0.1490 0.1647
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_15
+Kd 0.1647 0.1647 0.1647
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_16
+Kd 1.0000 1.0000 1.0000
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+map_Kd tex_mat_16.png
+
+newmtl mat_17
+Kd 1.0000 1.0000 1.0000
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+map_Kd tex_mat_17.png
+map_d tex_mat_17.png
+
+newmtl mat_18
+Kd 0.9529 0.9490 0.9333
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_19
+Kd 0.5412 0.5059 0.4706
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_20
+Kd 0.3686 0.2902 0.2275
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_21
+Kd 0.6039 0.6549 0.5922
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_22
+Kd 0.1137 0.1216 0.1255
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_23
+Kd 0.1725 0.2902 0.1490
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_24
+Kd 0.2157 0.3490 0.1804
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_25
+Kd 0.2706 0.4157 0.2078
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_26
+Kd 0.3333 0.4784 0.2392
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_27
+Kd 0.4039 0.5412 0.2784
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_28
+Kd 0.9098 0.3922 0.1725
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_29
+Kd 0.9529 0.9176 0.8235
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_30
+Kd 0.2549 0.3843 0.1725
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_31
+Kd 0.3333 0.4784 0.2275
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_32
+Kd 0.7176 0.6353 0.8471
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_33
+Kd 0.7176 0.6353 0.8471
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_34
+Kd 0.7176 0.6353 0.8471
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_35
+Kd 0.7176 0.6353 0.8471
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_36
+Kd 0.7176 0.6353 0.8471
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_37
+Kd 0.7176 0.6353 0.8471
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_38
+Kd 0.4196 0.3294 0.2471
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_39
+Kd 1.0000 1.0000 1.0000
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+map_Kd tex_mat_39.png
+
+newmtl mat_40
+Kd 0.5490 0.5294 0.4706
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_41
+Kd 0.2941 0.3020 0.3098
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_42
+Kd 1.0000 1.0000 1.0000
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+map_Kd tex_mat_42.png
+
+newmtl mat_43
+Kd 0.7294 0.7137 0.6745
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_44
+Kd 0.6078 0.2902 0.2078
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_45
+Kd 0.3098 0.2157 0.1529
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_46
+Kd 0.7882 0.6706 0.4863
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_47
+Kd 0.3647 0.4784 0.3216
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_48
+Kd 0.1765 0.2039 0.1882
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_49
+Kd 0.7020 0.1490 0.1647
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_50
+Kd 0.1765 0.2039 0.1882
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_51
+Kd 0.2471 0.5608 0.2275
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_52
+Kd 0.5569 0.2471 0.1804
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_53
+Kd 0.8471 0.8235 0.7686
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_54
+Kd 0.3098 0.4902 0.4157
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_55
+Kd 0.7216 0.6471 0.5412
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
+
+newmtl mat_56
+Kd 0.6039 0.6039 0.5765
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+Ns 10
+d 1.000
+illum 2
