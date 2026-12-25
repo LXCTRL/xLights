@@ -35,10 +35,10 @@ class xLightsFrame;
 class Effect;
 class Model;
 
-// Replaces the timeline for "Media Server" sequences. Three pages:
+// Replaces the timeline for "Media Server" sequences. Two pages:
 //  - Grid: cells, each playing one library effect of one model (click or DMX trigger).
 //  - Effects: each model's effect library and strobe list (see MediaServer.h).
-//  - Patch: each model's DMX input universe/address, with sequential mass patching.
+// DMX input (cell triggers, effect channels, model patch) is set in Tools > DMX Input.
 // While active it owns the light output: every tick it builds one frame in which each
 // model plays its own looped library slot, composed with that model's DMX input channels.
 class MediaServerPanel : public wxPanel {
@@ -83,6 +83,7 @@ private:
     void BuildGrid();
     void UpdateCells();
     void TriggerCell(int idx);
+    void StopCell(int idx);
     void StopAll();
     void RenameCell(int idx);
     void ClearCell(int idx);
@@ -99,8 +100,6 @@ private:
     void OnAddMembers();
     void OnChangeMemberEffect();
     void OnRemoveMember();
-    void OnAddCellParams();
-    void OnCellParamChanged(wxGridEvent& event);
 
     // effects page
     wxPanel* CreateEffectsPage(wxNotebook* nb);
@@ -118,7 +117,7 @@ private:
     void OnCopyAllTo();
     void OnStrobeChanged(wxGridEvent& event);
 
-    // patch page
+    // patch page: a tab of the DMX Input dialog, its controls exist only while that is open
     wxPanel* CreatePatchPage(wxNotebook* nb);
     void RefreshPatch();
     void SetPatch(Model* m, int universe, int address);
@@ -139,7 +138,6 @@ private:
     wxPanel* _gridPage = nullptr;
     wxStaticText* _editTitle = nullptr;
     wxListBox* _memberList = nullptr;
-    wxGrid* _cellParams = nullptr;
     int _editCell = -1;
     wxGridSizer* _grid = nullptr;
     wxStaticText* _status = nullptr;

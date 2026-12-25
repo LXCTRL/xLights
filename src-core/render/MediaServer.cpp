@@ -351,6 +351,16 @@ bool AcceptSender(const std::string& from, const std::string& localIp, const std
     return localIp.empty() || ip_utils::IsInSameSubnet(from, localIp, netmask.empty() ? "255.255.255.0" : netmask);
 }
 
+std::vector<std::string> MulticastInterfaces(const std::string& localIp, const std::list<std::string>& localIps) {
+    if (!localIp.empty()) return { localIp };
+    std::vector<std::string> res;
+    for (const auto& ip : localIps) {
+        if (ip.find(':') == std::string::npos) res.push_back(ip); // receive is IPv4 only
+    }
+    if (res.empty()) res.push_back(""); // let the system choose
+    return res;
+}
+
 bool DmxInputListener::Start(const std::vector<int>& sacnUniverses, const std::string& localIp, bool sacn, bool artnet) {
     Stop();
     _localIp = localIp;
@@ -360,11 +370,14 @@ bool DmxInputListener::Start(const std::vector<int>& sacnUniverses, const std::s
     // address does not receive multicast or broadcast on Linux/macOS
     _sockets->sacnOk = sacn && _sockets->sacn.Bind("", SACN_PORT, true);
     if (_sockets->sacnOk) {
+        const auto interfaces = MulticastInterfaces(localIp, ip_utils::GetLocalIPs());
         for (int u : sacnUniverses) {
             if (u > 0 && u < 64000) {
                 std::string mc = fmt::format("239.255.{}.{}", (u >> 8) & 0xFF, u & 0xFF);
-                if (!_sockets->sacn.JoinMulticast(mc, localIp)) {
-                    spdlog::warn("DMX input: could not join sACN multicast {}: {}", mc, _sockets->sacn.LastError());
+                for (const auto& ip : interfaces) {
+                    if (!_sockets->sacn.JoinMulticast(mc, ip)) {
+                        spdlog::warn("DMX input: could not join sACN multicast {} on '{}': {}", mc, ip, _sockets->sacn.LastError());
+                    }
                 }
             }
         }

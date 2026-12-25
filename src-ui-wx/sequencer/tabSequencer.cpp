@@ -2972,7 +2972,9 @@ bool xLightsFrame::TimerRgbSeq(long msec)
     }
     playCurFrame = frame;
     
-    if (_outputManager.IsOutputting()) {
+    // a Media Server sequence draws its composed frame there itself; drawing the selected effect too flickers
+    const bool mediaServer = mediaServerPanel != nullptr && mediaServerPanel->IsActive();
+    if (!mediaServer && _outputManager.IsOutputting()) {
         _outputManager.StartFrame(msec);
     }
     std::vector<bool> didRender(8);
@@ -2996,12 +2998,12 @@ bool xLightsFrame::TimerRgbSeq(long msec)
             _modelPreviewPanel->setCurrentFrameTime(curt);
             playModel->DisplayEffectOnWindow(_modelPreviewPanel, mPointSize);
         }
-        if (!_presetRendering && NeedToRenderFrame(_housePreviewPanel->GetModelPreview(), OutputTimer, didRender)) {
+        if (!mediaServer && !_presetRendering && NeedToRenderFrame(_housePreviewPanel->GetModelPreview(), OutputTimer, didRender)) {
             _housePreviewPanel->GetModelPreview()->Render(curt, &_seqData[frame][0]);
         }
 
         for (const auto& it : PreviewWindows) {
-            if (!_presetRendering && it->GetActive() && NeedToRenderFrame(it, OutputTimer, didRender)) {
+            if (!mediaServer && !_presetRendering && it->GetActive() && NeedToRenderFrame(it, OutputTimer, didRender)) {
                 it->Render(curt, &_seqData[frame][0]);
             }
         }
@@ -3056,7 +3058,7 @@ bool xLightsFrame::TimerRgbSeq(long msec)
         }
     }
 #endif
-    if (_outputManager.IsOutputting()) {
+    if (!mediaServer && _outputManager.IsOutputting()) {
         _outputManager.EndFrame();
     }
     return true;

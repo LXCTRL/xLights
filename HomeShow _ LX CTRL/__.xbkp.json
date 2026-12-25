@@ -1,0 +1,16 @@
+{
+  "appVersion": "2026.22.1",
+  "backup": {
+    "exists": true,
+    "hash": "f84d1e107eb5de0e",
+    "size": 1542
+  },
+  "base": {
+    "exists": false,
+    "hash": "0000000000000000",
+    "size": 0
+  },
+  "device": "BIRBPC",
+  "installId": "29f156ef-988a-4066-be5e-28c3c14e75d0",
+  "savedAt": 1797750750
+}

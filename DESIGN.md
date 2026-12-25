@@ -51,18 +51,23 @@ Media Server sequence is open (`SetActive`, on new/open/close). A cell = a list 
 **Live output.** While a Media Server sequence is open, `MediaServerPanel::ComposeAndOutput` owns the
 light output on every tab (normal `TimerOutput` is skipped). Each output tick it builds one frame:
 every model loops its own live slot out of the rendered data, starting from when that slot was picked,
-so any number of models play different effects at once. The frame is also drawn in the house preview.
+so any number of models play different effects at once. The frame is also drawn in the house preview and
+any extra preview windows; `TimerRgbSeq` skips those (it would alternate the selected effect with this
+frame, which looks like strobing) and only plays the selected effect in the Model Preview pane.
 
-**DMX input (M3).** Tools ▸ DMX Input (also on the grid toolbar / right-click).
+**DMX input (M3).** Tools ▸ DMX Input. DMX is set up only there and in the
+model's Layout properties; the grid, cell editor and Effects page have no DMX controls.
 - `MediaServer::DmxInputListener` receives sACN (5568, multicast joined per universe in use) and
   Art-Net (6454, universe = 15-bit port address) on a thread; values are read from the output timer.
 - (M10) The dialog picks the network interface (All, or one local IPv4) and which protocols to
   receive, saved per sequence as `inputInterface` / `sacnIn` / `artnetIn` on `<MediaServer>`. The
   sockets still bind to any address, because a socket bound to a unicast IP gets no multicast or
-  broadcast on Linux/macOS. With an interface chosen, sACN multicast is joined on that NIC and packets
+  broadcast on Linux/macOS. With All, sACN multicast is joined on every local
+  IPv4 (joining on "any" uses one NIC the system picks, e.g. Hyper-V's). With an interface chosen, it is joined on that NIC and packets
   from senders outside its subnet are dropped (`AcceptSender`). These settings also apply to the
   model patch channels.
-- Cell trigger: universe/channel/low–high, edge-triggered (fires on entering the range).
+- Cell trigger: universe/channel/low–high, edge-triggered: starts on entering the range,
+  stops on leaving it. A click on the grid holds until the next edge.
 - Effect channels: channel → one `E_SLIDER_*` effect setting (range from the effect's metadata JSON)
   or a colour adjustment. Applied at most every 100 ms, not recorded in undo, then re-rendered.
   A value curve on that setting wins.
@@ -79,13 +84,13 @@ parameters are edited with the normal panels. Dragging an effect from the Effect
 replaces that member's effect; dropping on empty space asks which models get it. A drop adds a new
 library entry with the panel's current settings, like a drop on the timeline. One member per model,
 because a model plays one slot at a time. Members point at library effects, so the same effect is also
-on that model's DMX Effect channel. The right half holds the cell's DMX channels: Add Channels lists
+on that model's DMX Effect channel. The cell's DMX channels are on the Effect Channels tab of Tools ▸ DMX Input: Add lists
 the sliders of the effects in the cell (plus colour adjustments) and patches the picks to consecutive
 channels. A channel drives that setting on every member whose effect has it, and skips the others.
 Saved as `<Member model slot/>` under `<Cell>`; an older `<Cell model slot>` loads as one member.
 
-**Patch page (M8).** Third tab of `MediaServerPanel`: one row per model with universe, address, the
-channel range it takes, library effect/strobe counts and notes (overlapping another model, running
+**Patch page (M8).** Tab of the Tools ▸ DMX Input dialog (changes apply at once, not on OK): one row per model with universe, address, the
+DMX channel of each control (dimmer to strobe), library effect/strobe counts and notes (overlapping another model, running
 past 512, DMX-type models whose input is ignored). Universe/address edit in place. Select rows (or
 Select All), set start universe, start address and channels per model (≥ 8), then Patch Selected:
 models take consecutive addresses in list order (`MediaServer::SequentialPatch`), a model that would

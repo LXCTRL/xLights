@@ -296,6 +296,13 @@ TEST_CASE("AcceptSender keeps senders on the chosen interface's subnet", "[media
     CHECK_FALSE(AcceptSender("", "192.168.1.20", "255.255.255.0"));
 }
 
+TEST_CASE("sACN multicast is joined on every local interface unless one is chosen", "[mediaserver]") {
+    using V = std::vector<std::string>;
+    CHECK(MulticastInterfaces("", { "172.17.128.1", "192.168.1.204", "fe80::1" }) == V{ "172.17.128.1", "192.168.1.204" });
+    CHECK(MulticastInterfaces("192.168.1.204", { "172.17.128.1", "192.168.1.204" }) == V{ "192.168.1.204" });
+    CHECK(MulticastInterfaces("", {}) == V{ "" });
+}
+
 TEST_CASE("DmxInputListener with both protocols off does not start", "[mediaserver]") {
     DmxInputListener l;
     CHECK_FALSE(l.Start({ 1 }, "", false, false));

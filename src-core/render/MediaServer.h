@@ -23,6 +23,7 @@
 #include <array>
 #include <atomic>
 #include <cstdint>
+#include <list>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -167,6 +168,10 @@ bool ParseDmxPacket(const uint8_t* pkt, size_t len, int& universe, const uint8_t
 
 // Whether a packet from `from` is taken when listening on localIp (empty = any) with that netmask.
 bool AcceptSender(const std::string& from, const std::string& localIp, const std::string& netmask);
+
+// Interfaces to join sACN multicast on: the chosen one, or every local IPv4. Joining on "any"
+// would use the single interface the system picks, often a virtual adapter.
+std::vector<std::string> MulticastInterfaces(const std::string& localIp, const std::list<std::string>& localIps);
 
 // Receives sACN (multicast + unicast, port 5568) and Art-Net (port 6454) on a
 // background thread and keeps the latest 512 slots per universe.

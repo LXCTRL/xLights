@@ -15,7 +15,7 @@ XLIGHTS/NUTCRACKER RELEASE NOTES
                                  each cell can be entered to combine effects on several models (drag from the Effects palette)
                                  and patch their settings to DMX channels,
                                  played live from sACN / Art-Net (Tools > DMX Input: choose protocols and network interface; an 8-channel DMX input address on each model,
-                                 set per model or mass-patched on the Patch page)
+                                 set per model or mass-patched in Tools > DMX Input)
     -enh (kylegrymonprez)        Right-click Bulk Edit on the State / Timing Track options of the State effect, and the
                                  Phoneme / Timing Track options of the Faces effect, switches all selected effects
                                  to that source
